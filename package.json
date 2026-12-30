@@ -1,6 +1,6 @@
 {
   "name": "wobblemate",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "A live 3D creature that follows your mouse over the whole desktop. Windows, macOS and Linux.",
   "type": "module",
