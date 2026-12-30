@@ -1,0 +1,54 @@
+# Installs the newest release the way a person would, starts it, moves the mouse, and takes pictures.
+name: startup
+on:
+  push: { branches: [check-startup] }
+permissions: { contents: read }
+env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - shell: pwsh
+        run: |
+          gh release download --pattern '*-setup.exe'; $s = Get-ChildItem *-setup.exe
+          Start-Process $s.FullName '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Wobblemate","$env:LOCALAPPDATA\Programs\Wobblemate","$env:ProgramFiles\Wobblemate" -Filter wobblemate.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          "installed: $($exe.FullName)"; if (!$exe) { exit 1 }
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          function Shot($n) { $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd\$n.png") }
+          $p = Start-Process $exe.FullName -PassThru; Start-Sleep 30
+          $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; "screen: $($b.Width)x$($b.Height)"
+          [Windows.Forms.Cursor]::Position = New-Object Drawing.Point 120,([int]($b.Height*0.75)); Start-Sleep 12; Shot 'a-left'
+          [Windows.Forms.Cursor]::Position = New-Object Drawing.Point ($b.Width-120),([int]($b.Height*0.3)); Start-Sleep 12; Shot 'b-right'
+          Get-Process wobblemate -ErrorAction SilentlyContinue | Format-Table Id,Responding,MainWindowTitle,WorkingSet64
+          if (!(Get-Process wobblemate -ErrorAction SilentlyContinue)) { 'NOT RUNNING'; exit 1 }; 'STILL RUNNING'
+      - { if: always(), uses: actions/upload-artifact@v4, with: { name: windows, path: '*.png' } }
+  mac:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - run: |
+          sw_vers; uname -m; gh release download --pattern '*.dmg'
+          hdiutil attach -nobrowse -mountpoint /tmp/w *.dmg | tail -1; cp -R /tmp/w/Wobblemate.app /Applications/
+          codesign -dv /Applications/Wobblemate.app 2>&1 | head -6; echo "what a downloaded copy is told:"; spctl -a -vv /Applications/Wobblemate.app 2>&1 || true
+          open /Applications/Wobblemate.app; sleep 30
+          echo 'import CoreGraphics; let a = CommandLine.arguments; CGWarpMouseCursorPosition(CGPoint(x: Double(a[1])!, y: Double(a[2])!)); let b = CGDisplayBounds(CGMainDisplayID()); print("screen", b.width, b.height)' > m.swift; swiftc m.swift -o m
+          ./m 120 560; sleep 12; screencapture -x -C a-left.png; ./m 900 230; sleep 12; screencapture -x -C b-right.png
+          pgrep -fl Wobblemate.app && echo STILL RUNNING
+      - { if: always(), uses: actions/upload-artifact@v4, with: { name: '${{ matrix.os }}', path: '*.png' } }
+  linux:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq xvfb xdotool imagemagick openbox picom x11-xserver-utils > /dev/null
+          gh release download --pattern '*.AppImage'; chmod +x *.AppImage
+          (./*.AppImage --appimage-version 2>&1 || true) | head -4
+          export DISPLAY=:7; Xvfb :7 -screen 0 1280x800x24 & sleep 2; export DISPLAY=:7; openbox & picom --backend xrender & sleep 1; xsetroot -solid '#6fa8dc'
+          APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session ./*.AppImage > app.log 2>&1 & sleep 35
+          xdotool mousemove 120 600; sleep 14; import -window root a-left.png; xdotool mousemove 1160 240; sleep 14; import -window root b-right.png
+          tail -5 app.log; pgrep -a wobblemate && echo STILL RUNNING
+      - { if: always(), uses: actions/upload-artifact@v4, with: { name: '${{ matrix.os }}', path: '*.png' } }
