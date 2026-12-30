@@ -3,6 +3,7 @@ import { colorsOf } from 'wobblekin';
 import { PLAYS, SOLIDS, hold, mount, petOf, solidArt, suits } from 'wobblekin/solid';
 import type { Play, Solid, SolidId } from 'wobblekin/solid';
 import type { Stage } from 'wobblekin/creatures';
+import { prepare } from '../../vendor/wobblekin/src/lib/pets/groom.ts';
 import { playsOf } from '../../vendor/wobblekin/src/lib/pets/can.ts';
 import { CREATURES, HERDS, creature } from '../../src/creatures.ts';
 import { FRIENDS, HERD, SPARE, STAR, atField, atHill, cell } from './herd.ts';
@@ -98,18 +99,30 @@ function where(): { place: Place; hour: number; part: number } {
     const at = part * HOURS.length * 0.9999;
     stage = Math.min(HOURS.length - 1, Math.floor(at));
     // an hour lingers, and then the sun hurries on to the next
-    const into = smooth(0.62, 1, at - stage);
+    const into = smooth(0.55, 1, at - stage);
     return { place: 'field', hour: HOURS[stage] + (HOURS[Math.min(stage + 1, HOURS.length - 1)] - HOURS[stage]) * into, part };
   }
   const e = dawn.getBoundingClientRect();
   if (e.top < high) return { place: 'hill', hour: 5.75 + 0.75 * clamp((high - e.top) / e.height), part: 0 };
   return { place: 'none', hour: 0, part: 0 };
 }
+/** The wheel goes in steps, the sun does not. */
+const sky = { place: 'none' as Place, hour: 9, part: 0 };
+function glide(at: ReturnType<typeof where>, gap: number) {
+  const k = at.place !== sky.place || still || calm.matches ? 1 : 1 - Math.exp(-Math.min(gap, 100) / 110);
+  sky.place = at.place;
+  for (const what of ['hour', 'part'] as const) {
+    sky[what] += (at[what] - sky[what]) * k;
+    if (Math.abs(at[what] - sky[what]) < 0.002) sky[what] = at[what];
+    at[what] = sky[what];
+  }
+}
 function frame(time: number) {
   requestAnimationFrame(frame);
   const gap = time - before;
   before = time;
   const at = where();
+  glide(at, gap);
   if (at.place !== place) {
     place = at.place;
     host.dataset.place = place;
@@ -135,7 +148,7 @@ function frame(time: number) {
   if (world) {
     // a slow computer gets a coarser meadow, and if that is not enough a calmer one
     if (gap < 250) slow += (gap - slow) * 0.04;
-    if (slow > 21 && time - born > 6000 && ++turn > 60) { turn = 0; if (!sparse) sparse = true; else if (sharp > 0.7) { sharp *= 0.84; world.size(wide, high, sharp); fresh = true; } }
+    if (slow > 20 && time - born > 1800 && ++turn > 24) { turn = 0; if (!sparse) sparse = true; else if (sharp > 0.7) { sharp *= 0.84; world.size(wide, high, sharp); fresh = true; } }
     if (stop && !fresh && key === seen) return;
     if (sparse && !fresh && (skip = !skip)) return;
     const { x, y, moved } = pointer;
@@ -169,12 +182,15 @@ function tell(hour: number) {
     told = stage;
     hours.forEach((el, i) => { el.classList.toggle('is-on', i === stage); el.classList.toggle('is-over', i < stage); });
     nextPlay = 0;
+    if (star || pictured.length) cast = stage ? draw() : '';
   }
+  if (!still && performance.now() > swapped + 380) lead();
   // the evening falls on its fur as well
   const dusk = smooth(17, 19.5, hour) * (1 - smooth(20, 21.5, hour));
   const dark = smooth(19.5, 22, hour);
   $('#star').style.setProperty('--light', dusk + dark > 0.01 ? `brightness(${(1 - 0.12 * dusk - 0.42 * dark).toFixed(2)}) saturate(${(1 - 0.25 * dark).toFixed(2)}) sepia(${(0.22 * dusk).toFixed(2)})` : 'none');
 }
+let cued = '';
 let nextPlay = 0;
 let nth = 0;
 let awake = 0;
@@ -184,6 +200,32 @@ const ACTS: Play[][] = [[], ['swat', 'pounce', 'fury'], ['dance', 'hug', 'twirl'
 let star: { key: string; it: Runner } | null = null;
 let friends: { it: Runner }[] = [];
 let pictured: HTMLElement[] = [];
+/** Who has the hour: with every new one someone else, by chance. The morning is for whoever you chose. */
+let cast = '';
+let swapped = 0;
+const crowd = CREATURES.filter((c) => (c.group === 'Animals' || c.group === 'Birds') && c.key !== SPARE && c.key !== 'sleepycat' && !FRIENDS.some((f) => f.id === c.key)).map((c) => c.key);
+/** Shuffled, and gone through to the end before anyone comes back. The next few are modelled before their turn. */
+let deck: string[] = [];
+function shuffle() {
+  if (deck.length < 6) deck.push(...crowd.filter((k) => !deck.includes(k)).map((k) => [Math.random(), k] as const).sort((a, b) => a[0] - b[0]).map(([, k]) => k));
+}
+function draw(): string {
+  shuffle();
+  const next = deck.findIndex((k) => k !== star?.key && k !== now.key);
+  const [key] = deck.splice(next, 1);
+  ready();
+  return key;
+}
+function ready() {
+  if (!fast || calm.matches) return;
+  shuffle();
+  for (const key of deck.slice(0, 4)) {
+    const { pet } = solidArt(key);
+    if (pet) prepare(pet, 0.6, () => prepare(pet, 1, () => {}));
+  }
+}
+let stood = 0;
+let cameWith = '';
 let opened = false;
 /** Where the ground is under that pixel, at that distance, and how many pixels a step is there. */
 function under(px: number, z: number): { x: number; y: number; k: number } {
@@ -200,21 +242,33 @@ function treads(id: string, px: number, z: number, size: number) {
   world?.touch([x, z + 0.15], size * 0.28, 0.28);
 }
 function lead() {
-  const want = place === 'field' ? now.key : '';
-  const looks = { look: now.look, far: 0.5, colors: now.colors[now.key] ?? {} };
-  if (star?.key === want) return star.it.set(looks);
-  star?.it.stop();
+  const want = place === 'field' ? cast || now.key : '';
+  const looks = { look: now.look, far: 0.5, colors: now.colors[want] ?? {} };
+  const how = `${want} ${now.look} ${JSON.stringify(looks.colors)}`;
+  if (how === cued) return;
+  cued = how;
+  if (star && star.key === want) return star.it.set(looks);
+  // the friends stay when only the big one changes
+  const others = FRIENDS.map((f) => ({ ...f, id: f.id === want ? SPARE : f.id }));
+  const company = want && others.map((f) => f.id).join();
+  const swap = !!star?.key && !!want;
+  swapped = performance.now();
+  star?.it.stop(swap ? 150 : 0);
   star = null;
-  for (const f of friends) f.it.stop();
-  friends = [];
+  bed = undefined;
+  const same = company === cameWith && !!friends.length;
+  cameWith = company;
+  if (!same) for (const f of friends) f.it.stop();
+  if (!same) friends = [];
   for (const el of pictured) el.remove();
   pictured = [];
-  steps.clear();
-  if (world) world.walkers = [];
+  if (!same) {
+    steps.clear();
+    if (world) world.walkers = [];
+  }
   if (!want) return;
   meadow.view.look(atField(0));
   const tall = Math.round(Math.min(under(0, STAR.z).k * STAR.size, innerWidth * 0.62));
-  const others = FRIENDS.map((f) => ({ ...f, id: f.id === want ? SPARE : f.id }));
   if (!fast || calm.matches) {
     const stands = (id: string, px: number, z: number, high: number) => {
       const el = Object.assign(document.createElement('div'), { className: 'star' });
@@ -227,13 +281,15 @@ function lead() {
     return stands(want, innerWidth * 0.5, STAR.z, tall);
   }
   // the first time it comes running in from the side
-  const it = run(want, tall, [opened ? innerWidth * 0.5 : -tall * 0.6, 0], looks, {
+  stood = opened ? clamp(stood, innerWidth * 0.1, innerWidth * 0.9) : -tall * 0.6;
+  const it = run(want, tall, [stood, 0], looks, {
     host: $('#star'),
     layer: Math.round(100 - STAR.z),
     floor: (px) => under(px, STAR.z).y - tall * 0.43,
     each(mind, sense) {
       const time = performance.now() / 1000;
       if (sense.press) awake = time + 7;
+      if (sense.x !== sense.x) sense.x = pointer.x;
       // without a mouse it goes for a stroll
       if (!mouse || sense.x !== sense.x) sense.x = innerWidth * (0.5 + 0.3 * Math.sin(time * 0.35));
       if (stage === 4 && time > awake) {
@@ -245,11 +301,15 @@ function lead() {
         if (nextPlay) mind.play(ACTS[stage][nth++ % ACTS[stage].length]);
         nextPlay = time + (nextPlay ? 2.6 : 0.5);
       }
-      treads('star', mind.at.x, STAR.z, tall / under(0, STAR.z).k);
+      stood = mind.at.x;
+      opened = true;
+      treads('star', stood, STAR.z, tall / under(0, STAR.z).k);
     },
   });
-  opened = true;
+  if (swap) it.grow(90, 380);
+  if (!opened) setTimeout(ready, 1500);
   star = { key: want, it };
+  if (same) return;
   friends = others.map((f, i) => {
     const high = Math.round(under(0, f.z).k * f.size);
     let [goal, next] = [innerWidth * (i % 2 ? f.to : f.from), 0];
@@ -347,7 +407,7 @@ function morning() {
   }, 5000);
 }
 size();
-new ResizeObserver(() => { size(); if (place === 'field') { const key = star?.key; if (star) star.key = ''; if (key || pictured.length) lead(); } }).observe(host);
+new ResizeObserver(() => { size(); if (place === 'field') { const key = star?.key; if (star) star.key = ''; cued = cameWith = ''; if (key || pictured.length) lead(); } }).observe(host);
 requestAnimationFrame(frame);
 
 /* ── The bar at the top comes back when you go up ── */

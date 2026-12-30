@@ -48,7 +48,7 @@ main > section, footer { position: relative; z-index: 1; }
 @keyframes rise { from { transform: scale(.4, 0); } }
 .runner { position: fixed; inset: 0 auto auto 0; z-index: 900; pointer-events: none; will-change: transform; clip-path: inset(1.5px); }
 #star > * { filter: var(--light); }
-#star .runner { position: absolute; }
+#star .runner { position: absolute; transform-origin: 50% 74%; }
 .star { position: absolute; translate: -50% 0; aspect-ratio: 1; }
 .star img { width: 100%; height: 100%; }
 
@@ -138,15 +138,15 @@ main > section, footer { position: relative; z-index: 1; }
 
 
 /* From nine in the morning to eleven at night */
-.day { height: 500svh; pointer-events: none; }
+.day { height: 300svh; pointer-events: none; }
 .day__view { position: sticky; top: 0; height: 100svh; overflow: hidden; color: #fff; text-align: center; }
 .day__view::before { content: ''; position: absolute; inset: 0; background: radial-gradient(62% 46% at 50% 24%, rgb(14 44 140 / .38), transparent); }
 .hours { position: absolute; inset: 11svh var(--side) auto; margin: 0; padding: 0; list-style: none; }
-.hour { position: absolute; inset: 0 0 auto; opacity: 0; visibility: hidden; translate: 0 28px; transition: opacity .25s, visibility .25s, translate .5s cubic-bezier(.2, .7, .2, 1); }
+.hour { position: absolute; inset: 0 0 auto; opacity: 0; visibility: hidden; translate: 0 28px; transition: opacity .16s, visibility .16s, translate .32s cubic-bezier(.2, .7, .2, 1); }
 .hour.is-over { translate: 0 -28px; }
 .hour .gets { justify-content: center; margin-top: 26px; }
 .hour .gets a, .dawn__words a { pointer-events: auto; }
-.hour.is-on { opacity: 1; visibility: visible; translate: 0; transition-delay: .12s; }
+.hour.is-on { opacity: 1; visibility: visible; translate: 0; transition-delay: .06s; }
 .hour__time { font: 400 clamp(26px, 2.6vw, 44px)/1 var(--shout); font-variant-numeric: tabular-nums; }
 .hour :is(h1, h2) { max-width: 12em; margin: 14px auto 18px; font-size: clamp(40px, min(7.6vw, 13svh), 150px); }
 .hour > p:not(.hour__time) { max-width: 34em; text-wrap: balance; margin: 0 auto; font-size: clamp(17px, 1.35vw, 22px); line-height: 1.42; font-weight: 500; text-shadow: 0 1px 10px rgb(10 20 70 / .5); }
