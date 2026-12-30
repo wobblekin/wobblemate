@@ -11,7 +11,10 @@ const ROOM = 0.55;
 export interface Looks { look: SolidId; colors?: Record<string, string>; /** How far from the pointer it stops, as a share of its size. */ far: number }
 export interface Runner { set(looks: Looks): void; play(what: Play): void; stop(): void }
 
-export function run(id: string, size: number, from: [number, number], { far, ...looks }: Looks): Runner {
+/** Its own bit of ground: how low its middle is, where it is drawn, and what goes on while it is there. */
+export interface Ground { host: HTMLElement; floor(): number; each(mind: Instinct, sense: Sense): void }
+type Sense = { x: number; y: number; scroll: number; press: boolean; down: boolean; hand?: -1 | 1; wide: number; high: number };
+export function run(id: string, size: number, from: [number, number], { far, ...looks }: Looks, own?: Ground): Runner {
   const art = solidArt(id);
   const box = bounds(art.marks.flatMap((k) => k.pts));
   const drop = ((box.y0 + box.y1) / 2 - art.size / 2) / art.size;
@@ -20,29 +23,33 @@ export function run(id: string, size: number, from: [number, number], { far, ...
   canvas.setAttribute('aria-hidden', 'true');
   canvas.className = 'runner';
   canvas.style.width = canvas.style.height = `${all}px`;
-  document.body.append(canvas);
+  (own?.host ?? document.body).append(canvas);
   const mind = new Instinct(...from, { size, gait: 'walk', wings: gaitOf(art.pet), own: playsOf(art.pet) });
   mind.reach = far;
   const off = new AbortController();
-  const sense = { x: NaN, y: NaN, scroll: 0, press: false, down: false, hand: undefined as -1 | 1 | undefined, wide: innerWidth, high: innerHeight };
+  const sense: Sense = { x: NaN, y: NaN, scroll: 0, press: false, down: false, hand: undefined, wide: innerWidth, high: innerHeight };
   const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void) => addEventListener(type, fn, { signal: off.signal, passive: true, capture: true });
   on('pointermove', (e) => Object.assign(sense, { x: e.clientX, y: e.clientY }));
   on('pointerdown', (e) => { if (e.button !== 1) Object.assign(sense, { x: e.clientX, y: e.clientY, press: true, down: !e.button, hand: e.button ? 1 : undefined }); });
   for (const type of ['pointerup', 'pointercancel', 'blur'] as const) on(type, () => (sense.down = false));
-  on('wheel', (e) => (sense.scroll += e.deltaY * (e.deltaMode ? 16 : 1)));
+  if (!own) on('wheel', (e) => (sense.scroll += e.deltaY * (e.deltaMode ? 16 : 1)));
   const figure = drive(canvas, { art, ...looks, follow: 0, drag: false, poke: false, room: ROOM, shadow: true }, (dt, still) => {
-    canvas.style.visibility = still ? 'hidden' : '';
-    if (still) return null;
+    if (own ? !canvas.offsetParent : still) return null;
     Object.assign(sense, { wide: innerWidth, high: innerHeight });
+    if (own) {
+      mind.at.y = own.floor();
+      own.each(mind, sense);
+    }
     const known = sense.x === sense.x;
-    const s = mind.step(dt, known ? sense : { ...sense, x: mind.at.x, y: mind.at.y });
+    const s = mind.step(dt, known ? (own ? { ...sense, y: mind.at.y - size * 0.05 } : sense) : { ...sense, x: mind.at.x, y: mind.at.y });
     [sense.scroll, sense.press] = [0, false];
+    if (own) s.y = own.floor();
     const ratio = devicePixelRatio || 1;
     const snap = (v: number) => Math.round(v * ratio) / ratio;
     canvas.style.transform = `translate3d(${snap(s.x - all / 2)}px,${snap(s.y - all / 2 - drop * size)}px,0)`;
     return {
       yaw: s.heading * 0.8, pitch: 0.16, twist: s.twist, dip: s.dip, lean: s.lean, lift: s.lift, tall: s.tall, wide: s.wide, shut: s.shut, mood: s.mood, asleep: s.asleep, dizzy: s.doing === 'dizzy',
-      hit: s.hit < 1 && known ? { x: (sense.x - s.x) / size, y: (sense.y - s.y) / size + drop, t: s.hit, paw: !!art.limbs } : null,
+      hit: s.hit < 1 && known && !own ? { x: (sense.x - s.x) / size, y: (sense.y - s.y) / size + drop, t: s.hit, paw: !!art.limbs } : null,
       slow: s.doing === 'sleep' && s.asleep > 3,
     };
   });

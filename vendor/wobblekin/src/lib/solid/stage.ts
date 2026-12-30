@@ -785,7 +785,7 @@ function tick(now: number) {
   let more = false;
   const small = failed ? [] : live.filter((f) => !f.driver && f.look === 'fluffy' && furry(f) && Math.max(f.width, f.height) < 300 && (!resting(f) || f.dirty || f.stale));
   const batch = small.length > 2;
-  const together = new Set(batch && performance.now() > rested ? small : []);
+  const together = new Set(batch && performance.now() > rested ? small.slice(0, most) : []);
   for (const f of live) {
     if (f.driver) {
       if (f.act?.slow && now - f.drawn < 48) continue;
@@ -900,6 +900,10 @@ function listen(doc: Document) {
   doc.addEventListener('visibilitychange', wake);
 }
 calm?.addEventListener('change', wake);
+
+/** How many of the small ones are drawn at once. A page full of them with more to draw lets them take turns. */
+export function turns(n = Infinity) { most = n; }
+let most = Infinity;
 
 /** Stop or start every figure on the page. */
 export function hold(still: boolean) {
