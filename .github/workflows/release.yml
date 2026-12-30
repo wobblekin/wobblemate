@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          find src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.AppImage' -o -name '*.dmg' -o -name '*-setup.exe' -o -name '*.app.tar.gz' -o -name '*.sig' \) -exec cp {} out/ \;
+          find src-tauri/target -path '*/release/bundle/*' -not -path '*/tools/*' -type f \( -name '*.AppImage' -o -name '*.dmg' -o -name '*-setup.exe' -o -name '*.app.tar.gz' -o -name '*.sig' \) -exec cp {} out/ \;
           ls -l out
       - uses: actions/upload-artifact@v4
         with: { name: '${{ runner.os }}', path: out, if-no-files-found: error }
