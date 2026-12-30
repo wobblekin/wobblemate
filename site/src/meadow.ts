@@ -46,7 +46,7 @@ export class Meadow {
   /** Their pictures are as sharp as they are large where you first see them. */
   size(wide: number, high: number) {
     [this.view.wide, this.view.high] = [wide, high];
-    this.view.look(atHill(wide, high, 0, false));
+    this.view.look(atHill(wide, high));
     for (const o of [...this.small, ...this.large]) {
       const w = Math.max(18, Math.round(this.view.at(o.x, o.y, o.z)[2] * o.size));
       this.#base.set(o, w);

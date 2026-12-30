@@ -72,13 +72,13 @@ void main(){vec2 p=vP.xz;float deep=WATER-height(p);if(deep<.0)discard;
   c=mix(uCloud*.9,c,smoothstep(0.,.1,deep+w.x*.4));
   o=vec4(film(haze(c,vD)),1);}`;
 const GRASS_V = `${COMMON}in vec2 aV;in vec4 aSeed;out vec3 vC;out float vT;
-uniform vec3 uTile;uniform vec2 uMid;uniform int uKind;uniform vec4 uPush[8];uniform vec4 uFeet;
+uniform vec3 uTile;uniform vec2 uMid;uniform int uKind;uniform vec4 uPush[8];uniform vec4 uFeet[6];uniform int uWalk;
 void main(){
   vec2 p;float k=1.;
   if(uKind==0){float L=uTile.x;vec2 q=fract(aSeed.xy-uMid/L)-.5;p=uMid+q*L;k=smoothstep(.5,.40,max(abs(q.x),abs(q.y)));}
   else p=aSeed.xy;
   // before the feet of whoever walks here
-  if(uFeet.w>0.){vec2 q=p-uFeet.xy;vec2 f=normalize(uAhead.xz);float a=dot(q,f),b=dot(q,vec2(f.y,-f.x));k*=step(a,-.03)*smoothstep(-.8,-.55,a)*smoothstep(uFeet.z*1.5,uFeet.z*.9,abs(b));}
+if(uWalk>0){float m=0.;vec2 f=normalize(uAhead.xz);for(int i=0;i<uWalk;i++){vec2 q=p-uFeet[i].xy;float r=uFeet[i].z,a=dot(q,f),b=dot(q,vec2(f.y,-f.x));m=max(m,step(a,-.03)*smoothstep(-1.15*r,-.8*r,a)*smoothstep(r*1.5,r*.9,abs(b)));}k*=m;}
   float y=height(p),h=uTile.y*(.55+.75*aSeed.z)*(.75+.5*noise(p*.35+4.))*k;
   h*=smoothstep(WATER+.04,WATER+.3,y);
   h*=smoothstep(0.,1.,uGrow*2.2-length(p-uEye.xz)*.035-aSeed.w*.25);
@@ -147,7 +147,7 @@ class Pane {
     return made;
   }
   /** One shape, many times over: its corners, and four numbers for each copy. */
-  shape(corners: number[], seeds?: Float32Array): { vao: WebGLVertexArrayObject; many: number; count: number } {
+  shape(corners: number[], seeds?: Float32Array): { vao: WebGLVertexArrayObject; many: number; count: number; seeds?: WebGLBuffer } {
     const { gl } = this;
     const vao = gl.createVertexArray()!;
     gl.bindVertexArray(vao);
@@ -157,15 +157,16 @@ class Pane {
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     }
-    if (seeds) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const held = seeds && gl.createBuffer()!;
+    if (seeds && held) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, held);
       gl.bufferData(gl.ARRAY_BUFFER, seeds, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(1);
       gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
       if (corners.length) gl.vertexAttribDivisor(1, 1);
     }
     gl.bindVertexArray(null);
-    return { vao, many: (seeds?.length ?? 0) / 4, count: corners.length / 2 };
+    return { vao, many: (seeds?.length ?? 0) / 4, count: corners.length / 2, seeds: held };
   }
 }
 const seeds = (n: number, seed: number) => { const r = random(seed); return Float32Array.from({ length: n * 4 }, r); };
@@ -182,9 +183,11 @@ export class World {
   /** 0 is bare ground, 1 is grown. */
   grow = 1;
   /** Whoever walks about in the grass: where, and how wide. */
-  walker: { x: number; z: number; wide: number } | null = null;
+  walkers: { x: number; z: number; size: number }[] = [];
   #back: Pane; #front: Pane;
   #sky; #ground; #groundIndex: number; #water; #tiles; #flowers; #motes; #tufts?: ReturnType<Pane['shape']>; #bodies?: ReturnType<Pane['shape']>; #walk;
+  #moving: WebGLBuffer; #passers;
+  #far;
   #swim = new Float32Array(54);
   #push: Push[] = Array.from({ length: 8 }, () => ({ x: 0, z: 0, r: 1, w: 0 }));
   #next = 0;
@@ -220,6 +223,9 @@ export class World {
     this.#flowers = b.shape(QUAD, seeds(Math.round(3800 * k), 51));
     this.#motes = b.shape([], seeds(130, 67));
     this.#walk = this.#front.shape(blade(4), seeds(Math.round(26000 * k), 11));
+    this.#far = this.#front.shape(blade(2), seeds(Math.round(38000 * k), 23));
+    this.#passers = this.#front.shape(QUAD, new Float32Array(24));
+    this.#moving = this.#passers.seeds!;
   }
   /** Everyone who sits in the grass. */
   seat(all: Sitter[]) {
@@ -273,7 +279,7 @@ export class World {
       gl.depthFunc(gl.LEQUAL);
       let u = use(this.#back, GRASS_V, GRASS_F);
       gl.uniform1i(u('uKind'), 0);
-      gl.uniform4f(u('uFeet'), 0, 0, 0, 0);
+      gl.uniform1i(u('uWalk'), 0);
       for (const { size, ahead: a, it } of this.#tiles) {
         gl.uniform3f(u('uTile'), size[0], size[1], size[2]);
         gl.uniform2fv(u('uMid'), mid(size[0] * a));
@@ -317,17 +323,29 @@ export class World {
         gl.colorMask(true, true, true, true);
         const u = use(this.#front, GRASS_V, GRASS_F);
         gl.uniform1i(u('uKind'), 1);
-        gl.uniform4f(u('uFeet'), 0, 0, 0, 0);
+        gl.uniform1i(u('uWalk'), 0);
         gl.uniform3f(u('uTile'), 1, 0.25, 0.012);
         many(gl, this.#tufts);
       }
-      if (this.walker) {
+      const some = this.walkers.slice(0, 6);
+      if (some.length) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.#moving);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(some.flatMap((w) => [w.x, w.z, w.size, 0])));
+        use(this.#front, BODY_V, BODY_F);
+        gl.colorMask(false, false, false, false);
+        many(gl, { ...this.#passers, many: some.length });
+        gl.colorMask(true, true, true, true);
         const u = use(this.#front, GRASS_V, GRASS_F);
         gl.uniform1i(u('uKind'), 0);
-        gl.uniform3f(u('uTile'), 13, 0.36, 0.0125);
-        gl.uniform2fv(u('uMid'), mid(13 * 0.44));
-        gl.uniform4f(u('uFeet'), this.walker.x, this.walker.z, this.walker.wide, 1);
-        many(gl, this.#walk);
+        // the same grass as behind them, close by and further off
+        for (const [size, ahead, it, who] of [[[13, 0.36, 0.0125], 0.44, this.#walk, some.filter((w) => w.z < 9)], [[30, 0.36, 0.021], 0.46, this.#far, some.filter((w) => w.z >= 9)]] as const) {
+          if (!who.length) continue;
+          gl.uniform1i(u('uWalk'), who.length);
+          gl.uniform4fv(u('uFeet'), new Float32Array(who.flatMap((w) => [w.x, w.z, w.size * 0.35, 1])));
+          gl.uniform3f(u('uTile'), size[0], size[1], size[2]);
+          gl.uniform2fv(u('uMid'), mid(size[0] * ahead));
+          many(gl, it);
+        }
       }
     }
   }

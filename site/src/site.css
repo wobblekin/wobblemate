@@ -41,6 +41,7 @@ main > section, footer { position: relative; z-index: 1; }
 .one.swims { mask: linear-gradient(#000 74%, rgb(0 0 0 / .25) 82%, transparent 90%); }
 .big > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .big canvas, .big.is-live img { opacity: 0; }
+.big.is-live img { transition: opacity 0s .5s; }
 .big.is-live canvas { opacity: 1; }
 /* they come up out of the grass once, when the page opens */
 .rises :is(.one, .big) > *, .rises .one::before { animation: rise 1s var(--spring) var(--late) backwards; transform-origin: 50% 94%; }
@@ -48,7 +49,7 @@ main > section, footer { position: relative; z-index: 1; }
 .runner { position: fixed; inset: 0 auto auto 0; z-index: 900; pointer-events: none; will-change: transform; clip-path: inset(1.5px); }
 #star > * { filter: var(--light); }
 #star .runner { position: absolute; }
-.star { position: absolute; left: 50%; translate: -50% 0; aspect-ratio: 1; }
+.star { position: absolute; translate: -50% 0; aspect-ratio: 1; }
 .star img { width: 100%; height: 100%; }
 
 /* Top of the page */
@@ -69,15 +70,7 @@ main > section, footer { position: relative; z-index: 1; }
 .pause[aria-pressed='true'] .pause__play { display: block; }
 @media (prefers-reduced-motion: reduce) { .pause { display: none; } html { scroll-behavior: auto; } }
 
-/* Morning, on the hill */
-.hero { height: 100svh; min-height: 600px; pointer-events: none; }
-/* the sky is a little deeper behind the words, whatever clouds come by */
-.hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(12 62 186 / .5), transparent 150px), radial-gradient(70% 62% at 12% 30%, rgb(12 62 186 / .42), transparent); }
-.hero__words { position: absolute; left: var(--side); top: max(96px, 13.5svh); width: min(52vw, 1080px); color: #fff; }
-.hero__words > *, .dawn__words > * { pointer-events: auto; }
-.hero h1 { margin: 0; width: fit-content; max-width: 7.4em; font-size: clamp(44px, min(6.9vw, 13svh), 148px); }
-.hero h1, .dawn h2, .hour h3, .hour__time { text-shadow: 0 .035em 0 rgb(8 40 130 / .28); }
-.hero__words > p { max-width: 31em; margin: 22px 0 26px; font-size: clamp(17px, 1.35vw, 22px); line-height: 1.42; font-weight: 500; text-shadow: 0 1px 10px rgb(8 40 130 / .45); }
+/* Big soft words, and the downloads */
 .jelly .w { display: inline-block; white-space: nowrap; }
 .jelly .l { display: inline-block; will-change: transform; transform-origin: 50% 88%; }
 .gets { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -145,32 +138,18 @@ main > section, footer { position: relative; z-index: 1; }
 
 
 /* From nine in the morning to eleven at night */
-.day { height: 620svh; pointer-events: none; }
+.day { height: 500svh; pointer-events: none; }
 .day__view { position: sticky; top: 0; height: 100svh; overflow: hidden; color: #fff; text-align: center; }
-.day__view::before { content: ''; position: absolute; inset: 0; background: radial-gradient(62% 46% at 50% 24%, rgb(14 44 140 / .46), transparent); }
+.day__view::before { content: ''; position: absolute; inset: 0; background: radial-gradient(62% 46% at 50% 24%, rgb(14 44 140 / .38), transparent); }
 .hours { position: absolute; inset: 11svh var(--side) auto; margin: 0; padding: 0; list-style: none; }
-.hour { position: absolute; inset: 0 0 auto; opacity: 0; translate: 0 28px; transition: opacity .25s, translate .5s cubic-bezier(.2, .7, .2, 1); }
+.hour { position: absolute; inset: 0 0 auto; opacity: 0; visibility: hidden; translate: 0 28px; transition: opacity .25s, visibility .25s, translate .5s cubic-bezier(.2, .7, .2, 1); }
 .hour.is-over { translate: 0 -28px; }
-.hour.is-on { opacity: 1; translate: 0; transition-delay: .12s; }
+.hour .gets { justify-content: center; margin-top: 26px; }
+.hour .gets a, .dawn__words a { pointer-events: auto; }
+.hour.is-on { opacity: 1; visibility: visible; translate: 0; transition-delay: .12s; }
 .hour__time { font: 400 clamp(26px, 2.6vw, 44px)/1 var(--shout); font-variant-numeric: tabular-nums; }
-.hour h3 { max-width: 12em; margin: 14px auto 18px; font-size: clamp(40px, min(7.6vw, 13svh), 150px); }
-.hour > p:last-child { max-width: 34em; text-wrap: balance; margin: 0 auto; font-size: clamp(17px, 1.35vw, 22px); line-height: 1.42; font-weight: 500; text-shadow: 0 1px 10px rgb(10 20 70 / .5); }
-
-/* The large ones */
-.large { height: 100svh; min-height: 640px; overflow: hidden; background: #14100e; color: #fff; }
-.large__scene > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
-.large__scene img { opacity: 0; }
-.large__scene img.is-on { opacity: 1; }
-.large__scene canvas { opacity: 0; cursor: pointer; }
-.is-live .large__scene canvas, .large__scene.is-live canvas { opacity: 1; }
-.large__scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 8 14 / .78), rgb(8 8 14 / .5) 30%, transparent 62%); pointer-events: none; }
-.large__words { position: absolute; inset: 0 auto 0 var(--side); display: flex; flex-direction: column; justify-content: space-between; padding: 88px 0 48px; pointer-events: none; }
-.large h2 { max-width: 15em; font: 500 clamp(24px, 2vw, 32px)/1.2 var(--text); letter-spacing: -.02em; }
-.large__words p { max-width: 27em; margin-top: 10px; }
-.names { display: flex; flex-direction: column; align-items: flex-start; }
-.names button { padding: 0; border: 0; background: none; color: rgb(255 255 255 / .62); font: inherit; font-size: clamp(36px, min(6.2vw, 9.4svh), 116px); line-height: 1; letter-spacing: inherit; cursor: pointer; pointer-events: auto; transform-origin: 0 50%; transition: color .2s, translate .45s var(--spring); }
-.names button:hover { color: #fff; }
-.names [aria-pressed='true'] { color: #fff; translate: .22em 0; }
+.hour :is(h1, h2) { max-width: 12em; margin: 14px auto 18px; font-size: clamp(40px, min(7.6vw, 13svh), 150px); }
+.hour > p:not(.hour__time) { max-width: 34em; text-wrap: balance; margin: 0 auto; font-size: clamp(17px, 1.35vw, 22px); line-height: 1.42; font-weight: 500; text-shadow: 0 1px 10px rgb(10 20 70 / .5); }
 
 /* Who is watching */
 .stand { position: relative; display: block; aspect-ratio: 1; }
@@ -198,7 +177,8 @@ main > section, footer { position: relative; z-index: 1; }
 .dawn__words { display: grid; justify-items: center; gap: 30px; padding: 27svh var(--side) 0; text-align: center; }
 .dawn h2 { font-size: clamp(56px, min(12vw, 20svh), 240px); text-shadow: 0 .035em 0 rgb(80 40 110 / .3); }
 .dawn .gets { justify-content: center; }
-.dawn__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; padding: 90px max(96px, var(--side)) 28px var(--side); background: linear-gradient(transparent, rgb(10 22 8 / .82) 62%); font-size: 14px; pointer-events: auto; }
+.dawn__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; padding: 90px max(96px, var(--side)) 28px var(--side); background: linear-gradient(transparent, rgb(10 22 8 / .82) 62%); font-size: 14px; }
+.dawn__foot > * { pointer-events: auto; }
 .dawn__foot nav { display: flex; gap: 24px; }
 
 @media (max-width: 1279px) { .window { grid-template-columns: 17rem minmax(0, 1fr); } }
@@ -216,20 +196,15 @@ main > section, footer { position: relative; z-index: 1; }
   .window__main { margin: 0 8px 8px; }
   .nav nav { display: none; }
   #herd [data-id='phoenix'] { display: none; }
-  .hero__words { width: auto; right: var(--side); top: 88px; }
-  .hero h1 { font-size: clamp(44px, 9.6vw, 92px); }
   .ways__row { grid-template-columns: 1fr; gap: 56px; max-width: 34em; }
   .head { grid-template-columns: 1fr; }
 }
 @media (max-width: 639px) {
   .sheet h2 { font-size: 36px; }
   .nav { height: 60px; }
-  .hero__words { top: 76px; }
-  .hero::before { background: linear-gradient(rgb(12 62 186 / .62), rgb(12 62 186 / .5) 40%, transparent 56%); }
   .ways { border-radius: 0 0 28px 28px; }
-  .hero__words > p { margin: 14px 0 16px; font-size: 16px; }
   .gets { gap: 6px; }
-  .hero .get, .dawn .get { min-height: 56px; padding: 8px 13px 8px 10px; gap: 8px; border-radius: 16px; font-size: 15px; }
+  .get { min-height: 56px; padding: 8px 13px 8px 10px; gap: 8px; border-radius: 16px; font-size: 15px; }
   .get img { width: 20px; height: 20px; }
   .get small { font-size: 13px; }
   #creatures { padding: 72px 0 40px; border-radius: 28px 28px 0 0; }
@@ -242,9 +217,8 @@ main > section, footer { position: relative; z-index: 1; }
   .bar input { flex: 1; height: 44px; }
   #grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #grid i { width: 72px; }
-  .hours { top: 13svh; }
-  .names button { font-size: 42px; line-height: 48px; }
-  .large__scene::after { background: linear-gradient(transparent 30%, rgb(8 8 14 / .8)); }
+  .hours { top: 10svh; }
+  .hour .gets { margin-top: 18px; }
   .eyes__row .stand { width: 46vw; margin: 0 -5vw; }
   .eyes__row { height: 20svh; }
   .ways { padding: 88px 0; }

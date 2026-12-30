@@ -52,7 +52,7 @@ export const HOVER: [id: string, x: number, y: number, z: number, size: number][
 /** The large ones, each as wide as this. `y` is how high above the ground. */
 export const LARGE: { id: string; x: number; y: number; z: number; wide: number; ratio: number; foot: number }[] = [
   { id: 'dragon', x: 7.6, y: 2.9, z: 26, wide: 15, ratio: 960 / 624, foot: 0.9 },
-  { id: 'phoenix', x: 4.5, y: 19, z: 42, wide: 7.6, ratio: 515 / 581, foot: 0.5 },
+  { id: 'phoenix', x: -3, y: 13.5, z: 42, wide: 7.6, ratio: 515 / 581, foot: 0.5 },
   { id: 'quetzal', x: 24.5, y: 16, z: 46, wide: 8.5, ratio: 409 / 537, foot: 0.5 },
   { id: 'lion', x: -0.7, y: 0, z: 11.2, wide: 2.5, ratio: 539 / 433, foot: 0.93 },
   { id: 'tiger', x: 1.6, y: 0, z: 23, wide: 4.6, ratio: 566 / 452, foot: 0.93 },
@@ -63,13 +63,21 @@ export const LARGE: { id: string; x: number; y: number; z: number; wide: number;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** On a narrow screen you stand further back and look at the hill itself. */
 const narrow = (wide: number, high: number) => Math.min(1, Math.max(0, (1.45 - wide / high) / 0.95));
-export function atHill(wide: number, high: number, gone: number, close: boolean): Eye {
+export function atHill(wide: number, high: number): Eye {
   const n = narrow(wide, high);
-  if (close) return { x: mix(4.4, 3, n), y: 3.4, z: mix(-4.5, -8, n), yaw: mix(0.06, 0.14, n), pitch: mix(0.245, 0.27, n), lens: mix(2.3, 2.5, n) };
-  return { x: mix(0, 1.6, n) + gone * 0.7, y: 2.5 + gone * 0.5, z: mix(-2.2, -6.4, n) + gone * 1.7, yaw: mix(0, 0.13, n), pitch: mix(0.075, 0.305, n) - gone * 0.05, lens: mix(2.45, 2.5, n) };
+  return { x: mix(4.4, 3, n), y: 3.4, z: mix(-4.5, -8, n), yaw: mix(0.06, 0.14, n), pitch: mix(0.245, 0.27, n), lens: mix(2.3, 2.5, n) };
 }
 export function atField(part: number): Eye {
   return { x: FIELD - 1.6 + part * 3.2, y: 1.75 + height(FIELD, 4), z: -1, yaw: 0.03 - part * 0.06, pitch: 0.105, lens: 2.35 };
 }
 /** How far from the eye the one of the day walks, and how tall it is there. */
 export const STAR = { z: 5.6, size: 2 };
+/** They wander about by themselves, far off: how far, how tall, and between where and where, as shares of what you see. */
+export const FRIENDS = [
+  { id: 'elephant', z: 17.5, size: 1.75, from: 0.12, to: 0.5 },
+  { id: 'penguin', z: 14, size: 1.35, from: 0.66, to: 0.95 },
+  { id: 'fox', z: 11.5, size: 1.35, from: 0.05, to: 0.34 },
+  { id: 'bunny', z: 9.6, size: 1.2, from: 0.58, to: 0.9 },
+];
+/** Whoever goes in place of a friend who is already here, as the one you chose. */
+export const SPARE = 'panda';

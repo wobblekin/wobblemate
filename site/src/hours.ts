@@ -27,7 +27,7 @@ export function lightAt(hour: number): Light {
   // the sun goes over from the left to the right and sets behind the hills; then the moon takes the same way
   const s = night >= 0.5 ? (h > 12 ? (h - 20.2) / 11 + 0.16 : 0.85) : (h - 5.2) / 14.4;
   const moon = night >= 0.5;
-  const [across, high] = [moon ? mix(-0.1, 0.78, s) : mix(-0.5, 0.44, s), Math.sin(Math.max(0, Math.min(1, s)) * Math.PI) * (moon ? 0.19 : 0.62) - 0.015];
+  const [across, high] = [moon ? mix(-0.1, 0.78, s) : mix(-0.5, 0.44, s), Math.sin(Math.max(0, Math.min(1, s)) * Math.PI) * (moon ? 0.19 : 0.82) - 0.015];
   const way: Rgb = [Math.sin(across) * Math.sqrt(1 - high * high), high, Math.cos(across) * Math.sqrt(1 - high * high)];
   return { top: c(1), foot: c(2), sun: c(3), shade: c(4), cloud: c(5), under: c(6), stars: mix(a[7], b[7], t), way, night };
 }

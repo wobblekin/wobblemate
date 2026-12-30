@@ -23,17 +23,15 @@
 
 <header class="nav is-top">
   <a class="nav__logo" href="#top"><img src="./icon.png" alt="" width="36" height="36">Wobblemate</a>
-  <nav aria-label="Main"><a href="#creatures">Creatures</a><a href="#day">A day</a><a href="#large">Large ones</a><a href="#install">Install</a></nav>
+  <nav aria-label="Main"><a href="#creatures">Creatures</a><a href="#privacy">Privacy</a><a href="#install">Install</a></nav>
   <a class="nav__get" data-get="mine" href="#install">Download</a>
 </header>
 <button type="button" class="pause" id="pause" aria-pressed="false" aria-label="Pause the animation"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="pause__bars" d="M4.5 3v10M11.5 3v10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path class="pause__play" d="M5 3l8 5-8 5z" fill="currentColor"/></svg></button>
 
 <main id="top">
-  <section class="hero" id="hill" aria-labelledby="hero-h">
-    <div class="hero__words">
-      <h1 class="shout jelly" id="hero-h">A desktop pet that follows your mouse</h1>
-      <p>Pick one of 87 live 3D creatures. It chases your pointer over every window, pounces where you click and naps when you stop.</p>
-      <ul class="gets" aria-label="Downloads"><li><a class="get" data-get="windows" href="https://github.com/wobblekin/wobblemate/releases/download/v0.2.1/Wobblemate_0.2.1_x64-setup.exe"><img src="./assets/icons/windows.svg" alt="" width="24" height="24"><span><b><span class="get__verb">Download for </span>Windows</b><small data-size="windows">5.3 MB</small></span></a></li><li><a class="get" data-get="macos" href="https://github.com/wobblekin/wobblemate/releases/download/v0.2.1/Wobblemate_0.2.1_universal.dmg"><img src="./assets/icons/apple.svg" alt="" width="24" height="24"><span><b><span class="get__verb">Download for </span>macOS</b><small data-size="macos">13.6 MB</small></span></a></li><li><a class="get" data-get="linux" href="https://github.com/wobblekin/wobblemate/releases/download/v0.2.1/Wobblemate_0.2.1_amd64.AppImage"><img src="./assets/icons/linux-tux.svg" alt="" width="24" height="24"><span><b><span class="get__verb">Download for </span>Linux</b><small data-size="linux">84.9 MB</small></span></a></li></ul>
+  <section class="day" id="day" aria-labelledby="top-h">
+    <div class="day__view">
+      <ol class="hours"><li class="hour is-on"><p class="hour__time">9:00</p><h1 class="shout jelly" id="top-h">It runs after your mouse</h1><p>Wobblemate is a desktop pet: a live 3D creature that follows you over every window. Choose one of 87.</p><ul class="gets" aria-label="Downloads"><li><a class="get" data-get="windows" href="https://github.com/wobblekin/wobblemate/releases/download/v0.2.1/Wobblemate_0.2.1_x64-setup.exe"><img src="./assets/icons/windows.svg" alt="" width="24" height="24"><span><b><span class="get__verb">Download for </span>Windows</b><small data-size="windows">5.3 MB</small></span></a></li><li><a class="get" data-get="macos" href="https://github.com/wobblekin/wobblemate/releases/download/v0.2.1/Wobblemate_0.2.1_universal.dmg"><img src="./assets/icons/apple.svg" alt="" width="24" height="24"><span><b><span class="get__verb">Download for </span>macOS</b><small data-size="macos">13.6 MB</small></span></a></li><li><a class="get" data-get="linux" href="https://github.com/wobblekin/wobblemate/releases/download/v0.2.1/Wobblemate_0.2.1_amd64.AppImage"><img src="./assets/icons/linux-tux.svg" alt="" width="24" height="24"><span><b><span class="get__verb">Download for </span>Linux</b><small data-size="linux">84.9 MB</small></span></a></li></ul></li><li class="hour"><p class="hour__time">12:00</p><h2 class="shout">It strikes where you click</h2><p>Try it. On your desktop the click still lands on whatever is behind it.</p></li><li class="hour"><p class="hour__time">15:30</p><h2 class="shout">It dances if you ask</h2><p>It hugs, twirls and sulks too. Ask in the app, or wait until it feels like it.</p></li><li class="hour"><p class="hour__time">19:00</p><h2 class="shout">It keeps busy while you work</h2><p>It grooms, yawns and stretches all by itself.</p></li><li class="hour"><p class="hour__time">23:00</p><h2 class="shout">It sleeps when you stop</h2><p>Leave the mouse alone and it curls up. Click it to wake it.</p></li></ol>
     </div>
   </section>
 
@@ -41,7 +39,7 @@
     <div class="wrap fill">
       <div class="head">
         <h2 id="creatures-h">Choose a creature, a style and its colours</h2>
-        <p>This works like the app’s own window. Pick someone and they come out on this page, as they would on your desktop. Nine 3D styles, any colours, any size, near your mouse or far from it.</p>
+        <p>This works like the app’s own window. Pick someone and they come out on this page, as they would on your desktop. Nine 3D styles, any colours, any size, near your mouse or far from it. The app has seven large ones as well, like a dragon.</p>
       </div>
       <div class="window">
         <div class="window__side">
@@ -60,21 +58,6 @@
           <div class="turn"><button type="button" id="back">Previous</button><span id="page" role="status"></span><button type="button" id="on">Next</button></div>
         </div>
       </div>
-    </div>
-  </section>
-
-  <section class="day" id="day" aria-labelledby="day-h">
-    <div class="day__view">
-      <h2 class="hidden" id="day-h">A day with your desktop pet</h2>
-      <ol class="hours"><li class="hour is-on"><p class="hour__time">9:00</p><h3 class="shout">It runs after your mouse</h3><p>Cats walk, parrots fly and octopuses swim through the air. Move your mouse and see.</p></li><li class="hour"><p class="hour__time">12:00</p><h3 class="shout">It strikes where you click</h3><p>Try it. On your desktop the click still lands on whatever is behind it.</p></li><li class="hour"><p class="hour__time">15:30</p><h3 class="shout">It dances if you ask</h3><p>It hugs, twirls and sulks too. Ask in the app, or wait until it feels like it.</p></li><li class="hour"><p class="hour__time">18:40</p><h3 class="shout">It keeps busy while you work</h3><p>It grooms, yawns and stretches all by itself.</p></li><li class="hour"><p class="hour__time">23:00</p><h3 class="shout">It sleeps when you stop</h3><p>Leave the mouse alone and it curls up. Click it to wake it.</p></li></ol>
-    </div>
-  </section>
-
-  <section class="large" id="large" aria-labelledby="large-h">
-    <div class="large__scene"><img data-of="phoenix" src="../public/creatures/phoenix.webp" alt="" width="1600" height="1000" loading="lazy"><img data-of="dragon" class=is-on src="../public/creatures/dragon.webp" alt="" width="1600" height="1000" loading="lazy"><img data-of="tiger" src="../public/creatures/tiger.webp" alt="" width="1600" height="1000" loading="lazy"><img data-of="lion" src="../public/creatures/lion.webp" alt="" width="1600" height="1000" loading="lazy"><img data-of="snake" src="../public/creatures/snake.webp" alt="" width="1600" height="1000" loading="lazy"><img data-of="goldfish" src="../public/creatures/goldfish.webp" alt="" width="1600" height="1000" loading="lazy"><img data-of="quetzal" src="../public/creatures/quetzal.webp" alt="" width="1600" height="1000" loading="lazy"><canvas aria-hidden="true"></canvas></div>
-    <div class="large__words">
-      <div><h2 id="large-h">Seven large ones for the corner of your screen</h2><p>They stay where you drag them, watch your pointer and do something when clicked.</p></div>
-      <div class="names shout" role="group" aria-label="Large creatures"><button type="button" data-large="phoenix" aria-pressed="false">Phoenix</button><button type="button" data-large="dragon" aria-pressed="true">Dragon</button><button type="button" data-large="tiger" aria-pressed="false">Tiger</button><button type="button" data-large="lion" aria-pressed="false">Lion</button><button type="button" data-large="snake" aria-pressed="false">Snake</button><button type="button" data-large="goldfish" aria-pressed="false">Goldfish</button><button type="button" data-large="quetzal" aria-pressed="false">Long-tailed bird</button></div>
     </div>
   </section>
 

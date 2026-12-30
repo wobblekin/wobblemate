@@ -12,7 +12,7 @@ export interface Looks { look: SolidId; colors?: Record<string, string>; /** How
 export interface Runner { set(looks: Looks): void; play(what: Play): void; stop(): void }
 
 /** Its own bit of ground: how low its middle is, where it is drawn, and what goes on while it is there. */
-export interface Ground { host: HTMLElement; floor(): number; each(mind: Instinct, sense: Sense): void }
+export interface Ground { host: HTMLElement; /** Its place in the row, nearer ones before those further off. */ layer: number; floor(x: number): number; /** Far off: drawn less often, and it glides from one drawing to the next. */ far?: boolean; each(mind: Instinct, sense: Sense): void }
 type Sense = { x: number; y: number; scroll: number; press: boolean; down: boolean; hand?: -1 | 1; wide: number; high: number };
 export function run(id: string, size: number, from: [number, number], { far, ...looks }: Looks, own?: Ground): Runner {
   const art = solidArt(id);
@@ -24,6 +24,8 @@ export function run(id: string, size: number, from: [number, number], { far, ...
   canvas.className = 'runner';
   canvas.style.width = canvas.style.height = `${all}px`;
   (own?.host ?? document.body).append(canvas);
+  if (own) canvas.style.zIndex = String(own.layer);
+  if (own?.far) canvas.style.transition = 'transform 70ms linear';
   const mind = new Instinct(...from, { size, gait: 'walk', wings: gaitOf(art.pet), own: playsOf(art.pet) });
   mind.reach = far;
   const off = new AbortController();
@@ -34,23 +36,23 @@ export function run(id: string, size: number, from: [number, number], { far, ...
   for (const type of ['pointerup', 'pointercancel', 'blur'] as const) on(type, () => (sense.down = false));
   if (!own) on('wheel', (e) => (sense.scroll += e.deltaY * (e.deltaMode ? 16 : 1)));
   const figure = drive(canvas, { art, ...looks, follow: 0, drag: false, poke: false, room: ROOM, shadow: true }, (dt, still) => {
-    if (own ? !canvas.offsetParent : still) return null;
+    if (still || (own && !canvas.offsetParent)) return null;
     Object.assign(sense, { wide: innerWidth, high: innerHeight });
     if (own) {
-      mind.at.y = own.floor();
+      mind.at.y = own.floor(mind.at.x);
       own.each(mind, sense);
     }
     const known = sense.x === sense.x;
     const s = mind.step(dt, known ? (own ? { ...sense, y: mind.at.y - size * 0.05 } : sense) : { ...sense, x: mind.at.x, y: mind.at.y });
     [sense.scroll, sense.press] = [0, false];
-    if (own) s.y = own.floor();
+    if (own) s.y = own.floor(mind.at.x);
     const ratio = devicePixelRatio || 1;
     const snap = (v: number) => Math.round(v * ratio) / ratio;
     canvas.style.transform = `translate3d(${snap(s.x - all / 2)}px,${snap(s.y - all / 2 - drop * size)}px,0)`;
     return {
       yaw: s.heading * 0.8, pitch: 0.16, twist: s.twist, dip: s.dip, lean: s.lean, lift: s.lift, tall: s.tall, wide: s.wide, shut: s.shut, mood: s.mood, asleep: s.asleep, dizzy: s.doing === 'dizzy',
       hit: s.hit < 1 && known && !own ? { x: (sense.x - s.x) / size, y: (sense.y - s.y) / size + drop, t: s.hit, paw: !!art.limbs } : null,
-      slow: s.doing === 'sleep' && s.asleep > 3,
+      slow: !!own?.far || (s.doing === 'sleep' && s.asleep > 3),
     };
   });
   return { set: ({ far: reach, ...l }) => { mind.reach = reach; figure.set({ colors: {}, ...l }); }, play: (what) => mind.play(what), stop: () => (off.abort(), figure.stop(), canvas.remove()) };
