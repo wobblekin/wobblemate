@@ -4,5 +4,5 @@
     "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "verbatimModuleSyntax": true, "erasableSyntaxOnly": true,
     "skipLibCheck": true, "noUnusedLocals": true, "types": ["vite/client", "node"]
   },
-  "include": ["src", "test", "vite.config.ts"]
+  "include": ["src", "site/src", "site/vite.config.ts", "test", "vite.config.ts"]
 }

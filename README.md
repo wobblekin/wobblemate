@@ -33,6 +33,15 @@ It is [Tauri 2](https://tauri.app): Rust for the desktop, TypeScript for the cre
 - `src-tauri/src/update.rs`: how it updates.
 - `vendor/wobblekin/`: the creatures, copied from the commit in `vendor/wobblekin.commit`. Change them in Wobblekin, then run `scripts/vendor.sh`, which also puts `vendor/desktop.patch` back.
 
+## The website
+
+`site/` is the landing page. It draws the same creatures as the app, from the same code.
+
+    npm run site:dev  # while you work on it
+    npm run site      # builds site/dist, which any static host can serve
+
+Its download links find the newest release by themselves.
+
 ## Release
 
 Set the version in `package.json`, commit, and push a tag with the same version:

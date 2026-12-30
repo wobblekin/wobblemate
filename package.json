@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "vite --port 1421 --strictPort",
     "build": "tsc && vite build",
+    "site": "vite build site --config site/vite.config.ts",
+    "site:dev": "vite site --config site/vite.config.ts --port 1422",
     "test": "node --test 'test/*.test.ts'",
     "app": "tauri dev",
     "bundle": "tauri build",
