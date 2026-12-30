@@ -1,0 +1,7 @@
+src-tauri
+gnome-shell
+dist
+site/dist
+node_modules
+.taste-skill
+*.key
