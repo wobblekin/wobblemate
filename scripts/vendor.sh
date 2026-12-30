@@ -6,4 +6,6 @@ rm -rf vendor/wobblekin public/creatures
 mkdir -p vendor/wobblekin public
 git -C "$from" archive origin/main package.json LICENSE src/lib | tar -x -C vendor/wobblekin
 git -C "$from" archive origin/main public/creatures | tar -x
+# what the desktop needs and Wobblekin does not have yet: how far from the pointer a creature stops, and many creatures at once
+git apply vendor/desktop.patch
 git -C "$from" rev-parse origin/main > vendor/wobblekin.commit

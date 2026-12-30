@@ -36,6 +36,7 @@ function follower(c: Choice, around: Desk): Out {
   const box = bounds(art.marks.flatMap((k) => k.pts));
   const drop = ((box.y0 + box.y1) / 2 - art.size / 2) / art.size;
   const roam = new Roam(around, c.size, drop, { gait: 'walk', wings: gaitOf(art.pet), own: playsOf(art.pet) });
+  roam.mind.reach = c.far;
   let there = [NaN, NaN];
   const figure = drive(newCanvas(), { art, look: c.look, colors: c.colors[id] ?? {}, follow: 0, drag: false, poke: false, room: ROOM, shadow: true }, (dt, still) => {
     if (still) return null;
@@ -50,7 +51,7 @@ function follower(c: Choice, around: Desk): Out {
       hit: s.hit < 1 && roam.known ? { x: s.from[0], y: s.from[1], t: s.hit, paw: !!art.limbs } : null, slow,
     };
   });
-  return { play: (what) => roam.mind.play(what), set: (n) => figure.set({ look: n.look, colors: n.colors[id] ?? {} }), stop: () => figure.stop() };
+  return { play: (what) => roam.mind.play(what), set: (n) => { roam.mind.reach = n.far; figure.set({ look: n.look, colors: n.colors[id] ?? {} }); }, stop: () => figure.stop() };
 }
 
 /** Stays where it was put, looks at the pointer, does something when clicked, and can be dragged elsewhere. */

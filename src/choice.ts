@@ -10,6 +10,8 @@ export interface Choice {
   look: SolidId;
   /** Height in CSS pixels. */
   size: number;
+  /** How far from the pointer it stops, as a share of its size. */
+  far: number;
   /** Fills that were changed, for each creature: { cat: { '#ff9a45': '#22aa66' } }. */
   colors: Record<string, Record<string, string>>;
   /** Which colouring of a large one. */
@@ -18,7 +20,8 @@ export interface Choice {
   spot?: [x: number, y: number];
 }
 export const SIZES = [56, 200] as const;
-export const FIRST: Choice = { key: 'cat', out: true, way: 'follows', look: 'fluffy', size: 128, colors: {}, coat: 0 };
+export const FARS = [0.6, 4] as const;
+export const FIRST: Choice = { key: 'cat', out: true, way: 'follows', look: 'fluffy', size: 128, far: 0.78, colors: {}, coat: 0 };
 
 /** What was kept, as far as it still makes sense. */
 export function revive(text: string | null): Choice {
@@ -32,6 +35,7 @@ export function revive(text: string | null): Choice {
     key: CREATURES.some((c) => c.key === all.key) ? all.key : FIRST.key,
     way: all.way === 'stays' ? 'stays' : 'follows',
     size: Math.min(SIZES[1], Math.max(SIZES[0], Number(all.size) || FIRST.size)),
+    far: Math.min(FARS[1], Math.max(FARS[0], Number(all.far) || FIRST.far)),
     colors: all.colors && typeof all.colors === 'object' ? all.colors : {},
   };
 }

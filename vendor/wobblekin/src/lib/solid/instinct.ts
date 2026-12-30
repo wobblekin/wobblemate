@@ -54,6 +54,8 @@ const HOLD = 0.32;
 /** Acts that need it on its feet. */
 const STANDING: readonly string[] = ['dance', 'twirl', 'belly', 'pounce', 'swat', 'fury', 'hug'];
 const DIZZY = 1.9;
+/** How long its lead is, unless you say otherwise. */
+export const LEAD = 0.78;
 
 /** A spring that never overshoots. Exact for any step, so a slow frame cannot make it jump. */
 function ease(from: number, speed: number, to: number, stiff: number, dt: number): [number, number] {
@@ -71,6 +73,8 @@ export class Instinct {
   own: readonly Play[];
   /** How eager it is: 1 is normal. */
   speed: number;
+  /** How far from the pointer it stops, as a share of its size. */
+  reach = LEAD;
   at: Stand;
   #v = [0, 0];
   #turn = 0;
@@ -142,7 +146,7 @@ export class Instinct {
       [this.#tap, this.#still] = [0, Math.min(this.#still, SIT - 1)];
       // far away it leaps on it, close by it strikes, and clicked again and again it loses its temper
       if (this.#combo >= 2) { if (mood.play !== 'fury') this.play('fury'); }
-      else if (off > 1.9 && this.gait !== 'drive' && mood.play !== 'pounce') this.play('pounce');
+      else if (off > (this.reach > 1 ? 1 : 1.9) && this.gait !== 'drive' && mood.play !== 'pounce') this.play('pounce');
       else if (mood.play !== 'pounce') this.play('swat', now.hand);
     }
     this.#down = now.down ? this.#down + dt : 0;
@@ -155,17 +159,22 @@ export class Instinct {
     this.#waking -= dt;
 
     // It is on a lead: only the end of the lead is a place to go, so it never fidgets beside the pointer.
-    const lead = size * (0.78 - 0.36 * mood.hug);
+    const lead = size * (this.reach + (0.42 - this.reach) * mood.hug);
     let [dx, dy] = [at.x - now.x, at.y - now.y];
     let far = Math.hypot(dx, dy);
     if (far < 1) [dx, dy, far] = [at.heading > 0 ? -1 : 1, 0.2, 1.02];
-    if (far > lead * (this.#busy ? 1.02 : 1.3) || (far < lead * 0.72 && this.#still > 1.2 && mood.cuddle < 0.1 && mood.hug < 0.1)) this.#busy = true;
-    else if (Math.hypot(...this.#v) < 4) this.#busy = false;
     const pouncing = mood.play === 'pounce';
-    const rest = pouncing || this.#waking > 0 || this.#dizzy < DIZZY || !this.#busy;
     const want = far < lead ? lead * 0.86 : lead;
     const keep = (v: number, most: number) => clamp(v, Math.min(size * 0.5, most / 2), Math.max(most - size * 0.5, most / 2));
-    const goal = rest ? [at.x, at.y] : [keep(now.x + (dx / far) * want, now.wide), keep(now.y + (dy / far) * want, now.high)];
+    let end = [keep(now.x + (dx / far) * want, now.wide), keep(now.y + (dy / far) * want, now.high)];
+    // no room on this side: it goes round to where there is more
+    if (Math.hypot(end[0] - now.x, end[1] - now.y) < lead * 0.75) end = [keep(now.x + (now.x < now.wide / 2 ? want : -want), now.wide), keep(now.y, now.high)];
+    // in a corner the end of the lead may be out of reach: as near as it can get is near enough
+    const there = Math.hypot(end[0] - at.x, end[1] - at.y) < size * 0.015;
+    if (!there && (far > lead * (this.#busy ? 1.02 : 1.3) || (far < lead * 0.72 && this.#still > 1.2 && mood.cuddle < 0.1 && mood.hug < 0.1))) this.#busy = true;
+    else if (Math.hypot(...this.#v) < 4) this.#busy = false;
+    const rest = pouncing || this.#waking > 0 || this.#dizzy < DIZZY || !this.#busy;
+    const goal = rest ? [at.x, at.y] : end;
     const stiff = 5.8 * this.speed;
     const [x0, y0] = [at.x, at.y];
     [at.x, this.#v[0]] = ease(at.x, this.#v[0], goal[0], stiff, dt);
@@ -176,7 +185,7 @@ export class Instinct {
       mood.crouch += (Number(mood.t < 0.38) - mood.crouch) * near(0.05);
       if (mood.t > 0.4) {
         // the way is set when it leaves the ground
-        this.#leap ??= { x: at.x, y: at.y, tx: keep(now.x + (dx / far) * lead * 0.7, now.wide), ty: keep(now.y + (dy / far) * lead * 0.7, now.high) };
+        this.#leap ??= { x: at.x, y: at.y, tx: keep(now.x + (dx / far) * Math.min(lead, size * LEAD) * 0.7, now.wide), ty: keep(now.y + (dy / far) * Math.min(lead, size * LEAD) * 0.7, now.high) };
         const { x, y, tx, ty } = this.#leap;
         const k = smooth(0.38, 0.8, mood.t);
         [at.x, at.y, this.#v] = [x + (tx - x) * k, y + (ty - y) * k, [0, 0]];
@@ -196,7 +205,7 @@ export class Instinct {
     [mood.stride, mood.run] = [this.gait === 'walk' || this.gait === 'hop' ? stride : 0, run];
     // whoever has wings takes a few steps on foot, and flies when it is further; it hovers beside you for a while before it lands
     if (this.wings === 'fly' || this.wings === 'hover') {
-      this.#near = this.#busy && (off > 2.1 || (mood.aloft && this.#pace > 0.5)) && !pouncing ? 0 : this.#near + dt;
+      this.#near = this.#busy && (off > 2.1 + Math.max(0, this.reach - LEAD) || (mood.aloft && this.#pace > 0.5)) && !pouncing ? 0 : this.#near + dt;
       mood.aloft = this.#dizzy > DIZZY && (this.wings === 'hover' ? this.#still < SLEEP - 1 : this.#near < 1.5);
       mood.stride = stride;
     }

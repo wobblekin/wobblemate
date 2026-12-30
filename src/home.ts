@@ -4,12 +4,14 @@ import './bodies.ts';
 import { colorsOf } from 'wobblekin';
 import { PLAYS, SOLIDS, mount, petOf, solidArt, suits } from 'wobblekin/solid';
 import type { Play, Solid, SolidId } from 'wobblekin/solid';
+import type { Stage } from 'wobblekin/creatures';
 import { playsOf } from '../vendor/wobblekin/src/lib/pets/can.ts';
 import { askFor, installHelper, keep, kept, onChoice, onUpdate, pointerHelp, updateNow, updateState } from './app.ts';
 import type { Update } from './app.ts';
-import { SIZES } from './choice.ts';
+import { FARS, SIZES } from './choice.ts';
 import type { Choice } from './choice.ts';
 import { CREATURES, HERDS, SCENE, creature } from './creatures.ts';
+import type { Creature } from './creatures.ts';
 import pkg from '../package.json' with { type: 'json' };
 
 // The window where you choose who comes along.
@@ -22,10 +24,28 @@ const button = (text: string, press: () => void, on?: boolean) => {
 };
 
 /* Who there is */
+/** A tile shows a picture until its creature is modelled, and then the creature itself. Whoever is out of sight waits: see stage.ts. */
+const arrivals = new IntersectionObserver((list) => {
+  for (const { target, isIntersecting } of list) {
+    if (!isIntersecting) continue;
+    arrivals.unobserve(target);
+    const canvas = document.createElement('canvas');
+    // it gets its size with the first drawing
+    new MutationObserver((_, watch) => { watch.disconnect(); target.classList.add('alive'); }).observe(canvas, { attributeFilter: ['width'] });
+    target.append(canvas);
+    mount(canvas, { art: solidArt((target as HTMLElement).dataset.id!), look: 'fluffy', drag: false });
+  }
+}, { root: document.querySelector('main'), rootMargin: '120px' });
 let group = 'All';
 const tiles = CREATURES.map((c) => {
   const b = button('', () => keep({ key: c.key, out: true, coat: 0 }), false);
-  b.append(Object.assign(document.createElement('img'), { src: c.picture, alt: '', loading: 'lazy', className: c.large ? 'large' : '' }), c.name);
+  const pic = Object.assign(document.createElement('span'), { className: c.large ? 'pic large' : 'pic' });
+  pic.append(Object.assign(document.createElement('img'), { src: c.picture, alt: '', loading: 'lazy' }));
+  b.append(pic, c.name);
+  if (!c.large) {
+    pic.dataset.id = c.id;
+    arrivals.observe(pic);
+  }
   b.dataset.group = c.group;
   $('grid').append(b);
   return { b, c };
@@ -48,13 +68,33 @@ groups();
 
 /* Who it is now */
 let figure: { key: string; it: Solid } | null = null;
+let giant: { key: string; coat(n: number): void; stop(): void } | null = null;
+/** A large one has its scene behind it, and a picture until it is built. */
+function grand({ key, id, picture }: Creature, coat: number) {
+  if (giant?.key === key) return giant.coat(coat);
+  giant?.stop();
+  const canvas = Object.assign(document.createElement('canvas'), { className: 'large' });
+  const img = Object.assign(document.createElement('img'), { src: picture.replace('-small', ''), alt: '' });
+  $('now').replaceChildren(canvas, img);
+  let it: Stage | null = null;
+  let ended = false;
+  giant = { key, coat: (n) => { coat = n; it?.coat(n); }, stop: () => { ended = true; it?.stop(); } };
+  void import('wobblekin/creatures').then(({ BEASTS, stage }) => {
+    if (ended) return;
+    it = stage(canvas, { ready: () => img.remove() });
+    it?.show(BEASTS.find((b) => b.id === id)!, coat);
+  });
+}
 function portrait(c: Choice) {
-  const { key, id, large, picture } = creature(c.key);
+  const now = creature(c.key);
+  const { key, id, large } = now;
   if (large) {
     figure?.it.stop();
     figure = null;
-    return $('now').replaceChildren(Object.assign(document.createElement('img'), { src: picture.replace('-small', ''), alt: '' }));
+    return grand(now, c.coat);
   }
+  giant?.stop();
+  giant = null;
   const colors = c.colors[id] ?? {};
   if (figure?.key === key) return figure.it.set({ look: c.look, colors });
   figure?.it.stop();
@@ -100,6 +140,8 @@ function paint(c: Choice) {
   $('looks').replaceChildren(...(Object.keys(SOLIDS) as SolidId[]).map((look) => button(SOLIDS[look].label, () => keep({ look }), c.look === look)));
   $('reset').hidden = now.large || !Object.keys(c.colors[now.id] ?? {}).length;
   $<HTMLInputElement>('size').value = String(c.size);
+  $<HTMLInputElement>('far').value = String(c.far);
+  $('far-part').hidden = now.large || c.way === 'stays';
   // built again only for someone else, or the colour that is being picked would close
   const next = `${now.key} ${now.large && c.coat}`;
   if (next === shown) return;
@@ -119,6 +161,9 @@ $('reset').addEventListener('click', () => {
 const size = $<HTMLInputElement>('size');
 [size.min, size.max] = SIZES.map(String);
 size.addEventListener('change', () => keep({ size: Number(size.value) }));
+const far = $<HTMLInputElement>('far');
+[far.min, far.max] = FARS.map(String);
+far.addEventListener('input', () => keep({ far: Number(far.value) }));
 void onChoice(paint);
 paint(kept());
 

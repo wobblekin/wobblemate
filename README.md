@@ -6,7 +6,7 @@ A live 3D creature that follows your mouse over the whole desktop. For Windows, 
 
 - **87 creatures:** 80 small ones, from a fluffy cat to an octopus, and seven large ones, from a dragon to a tiger.
 - **They follow you:** a small creature walks, flies or swims after the pointer, strikes where you click, pounces, hugs, dances, and falls asleep when you leave it alone. It never blocks a click. A large one stays where you drag it, watches the pointer and does something when clicked.
-- **Yours:** nine 3D styles, any colours, any size.
+- **Yours:** nine 3D styles, any colours, any size, as close to the mouse or as far from it as you like.
 - **Always the latest:** it updates itself in the background.
 - **Private:** it looks at where the pointer is and whether a button is down, on your computer only. The only thing it asks the internet is whether there is a new version.
 
@@ -31,7 +31,7 @@ It is [Tauri 2](https://tauri.app): Rust for the desktop, TypeScript for the cre
 - `src/home.ts`: the window where you choose.
 - `src-tauri/src/pointer.rs`: where the pointer is, for each system. `gnome.rs` and `gnome/` are the helper for GNOME.
 - `src-tauri/src/update.rs`: how it updates.
-- `vendor/wobblekin/`: the creatures, copied from the commit in `vendor/wobblekin.commit`. Change them in Wobblekin, then run `scripts/vendor.sh`.
+- `vendor/wobblekin/`: the creatures, copied from the commit in `vendor/wobblekin.commit`. Change them in Wobblekin, then run `scripts/vendor.sh`, which also puts `vendor/desktop.patch` back.
 
 ## Release
 

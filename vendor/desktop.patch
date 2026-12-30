@@ -1,0 +1,276 @@
+diff --git a/vendor/wobblekin/src/lib/pets/groom.ts b/vendor/wobblekin/src/lib/pets/groom.ts
+index cd1fb61..e50ff8a 100644
+--- a/vendor/wobblekin/src/lib/pets/groom.ts
++++ b/vendor/wobblekin/src/lib/pets/groom.ts
+@@ -30,6 +30,8 @@ export interface Shot {
+   half: readonly [number, number];
+   /** Pixels. */
+   width: number; height: number;
++  /** Where on the canvas, in pixels from the lower left corner. Left out, in that corner, and the rest is wiped. */
++  spot?: readonly [number, number];
+   sun: readonly [number, number, number];
+   coat: Coat;
+   /** Length of the fur, 1 is normal. */
+@@ -227,10 +229,11 @@ export class Groomer {
+     return frame;
+   }
+ 
+-  /** Draw it in the lower left corner of the canvas. Gives where it shines, from -1 to 1 on the picture, and how far, if it does. */
++  /** Draw it on the canvas. Gives where it shines, from -1 to 1 on the picture, and how far, if it does. */
+   draw(o: Shot): [x: number, y: number, wide: number, high: number] | null {
+     const g = this.#g;
+     const { kind, plain } = o;
++    const [sx, sy] = o.spot ?? [0, 0];
+     const { stance, face, whole } = hold(o.mood, o.extra ?? { shut: 0, dizzy: false }, kind);
+     stance.head[4] += o.twist;
+     let start = this.#starts.get(kind);
+@@ -254,10 +257,10 @@ export class Groomer {
+     const halo: ReturnType<Groomer['draw']> = spot ? [(spot[0] - o.middle[0]) / o.half[0], (spot[1] - o.middle[1]) / o.half[1], shines!.size / o.half[0], shines!.size / o.half[1]] : null;
+     const { body: skin, count, lines, hairs } = this.#load(kind, workOf(kind, o.fine).body!);
+ 
+-    g.bindFramebuffer(g.FRAMEBUFFER, plain ? plain.frame : this.#room(o.width, o.height));
+-    g.viewport(0, 0, o.width, o.height);
++    g.bindFramebuffer(g.FRAMEBUFFER, plain ? plain.frame : this.#room(sx + o.width, sy + o.height));
++    g.viewport(sx, sy, o.width, o.height);
+     g.enable(g.SCISSOR_TEST);
+-    g.scissor(0, 0, o.width, o.height);
++    g.scissor(sx, sy, o.width, o.height);
+     g.enable(g.DEPTH_TEST);
+     g.depthFunc(g.LEQUAL);
+     g.depthMask(true);
+@@ -350,8 +353,8 @@ export class Groomer {
+     // on to the canvas
+     g.bindFramebuffer(g.READ_FRAMEBUFFER, this.#frame!.frame);
+     g.bindFramebuffer(g.DRAW_FRAMEBUFFER, null);
+-    g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 0]);
+-    g.blitFramebuffer(0, 0, o.width, o.height, 0, 0, o.width, o.height, g.COLOR_BUFFER_BIT, g.NEAREST);
++    if (!o.spot) g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 0]);
++    g.blitFramebuffer(sx, sy, sx + o.width, sy + o.height, sx, sy, sx + o.width, sy + o.height, g.COLOR_BUFFER_BIT, g.NEAREST);
+     g.bindFramebuffer(g.FRAMEBUFFER, null);
+     g.activeTexture(g.TEXTURE0);
+     return halo;
+diff --git a/vendor/wobblekin/src/lib/solid/instinct.ts b/vendor/wobblekin/src/lib/solid/instinct.ts
+index 8c59ff9..123361e 100644
+--- a/vendor/wobblekin/src/lib/solid/instinct.ts
++++ b/vendor/wobblekin/src/lib/solid/instinct.ts
+@@ -54,6 +54,8 @@ const HOLD = 0.32;
+ /** Acts that need it on its feet. */
+ const STANDING: readonly string[] = ['dance', 'twirl', 'belly', 'pounce', 'swat', 'fury', 'hug'];
+ const DIZZY = 1.9;
++/** How long its lead is, unless you say otherwise. */
++export const LEAD = 0.78;
+ 
+ /** A spring that never overshoots. Exact for any step, so a slow frame cannot make it jump. */
+ function ease(from: number, speed: number, to: number, stiff: number, dt: number): [number, number] {
+@@ -71,6 +73,8 @@ export class Instinct {
+   own: readonly Play[];
+   /** How eager it is: 1 is normal. */
+   speed: number;
++  /** How far from the pointer it stops, as a share of its size. */
++  reach = LEAD;
+   at: Stand;
+   #v = [0, 0];
+   #turn = 0;
+@@ -142,7 +146,7 @@ export class Instinct {
+       [this.#tap, this.#still] = [0, Math.min(this.#still, SIT - 1)];
+       // far away it leaps on it, close by it strikes, and clicked again and again it loses its temper
+       if (this.#combo >= 2) { if (mood.play !== 'fury') this.play('fury'); }
+-      else if (off > 1.9 && this.gait !== 'drive' && mood.play !== 'pounce') this.play('pounce');
++      else if (off > (this.reach > 1 ? 1 : 1.9) && this.gait !== 'drive' && mood.play !== 'pounce') this.play('pounce');
+       else if (mood.play !== 'pounce') this.play('swat', now.hand);
+     }
+     this.#down = now.down ? this.#down + dt : 0;
+@@ -155,17 +159,22 @@ export class Instinct {
+     this.#waking -= dt;
+ 
+     // It is on a lead: only the end of the lead is a place to go, so it never fidgets beside the pointer.
+-    const lead = size * (0.78 - 0.36 * mood.hug);
++    const lead = size * (this.reach + (0.42 - this.reach) * mood.hug);
+     let [dx, dy] = [at.x - now.x, at.y - now.y];
+     let far = Math.hypot(dx, dy);
+     if (far < 1) [dx, dy, far] = [at.heading > 0 ? -1 : 1, 0.2, 1.02];
+-    if (far > lead * (this.#busy ? 1.02 : 1.3) || (far < lead * 0.72 && this.#still > 1.2 && mood.cuddle < 0.1 && mood.hug < 0.1)) this.#busy = true;
+-    else if (Math.hypot(...this.#v) < 4) this.#busy = false;
+     const pouncing = mood.play === 'pounce';
+-    const rest = pouncing || this.#waking > 0 || this.#dizzy < DIZZY || !this.#busy;
+     const want = far < lead ? lead * 0.86 : lead;
+     const keep = (v: number, most: number) => clamp(v, Math.min(size * 0.5, most / 2), Math.max(most - size * 0.5, most / 2));
+-    const goal = rest ? [at.x, at.y] : [keep(now.x + (dx / far) * want, now.wide), keep(now.y + (dy / far) * want, now.high)];
++    let end = [keep(now.x + (dx / far) * want, now.wide), keep(now.y + (dy / far) * want, now.high)];
++    // no room on this side: it goes round to where there is more
++    if (Math.hypot(end[0] - now.x, end[1] - now.y) < lead * 0.75) end = [keep(now.x + (now.x < now.wide / 2 ? want : -want), now.wide), keep(now.y, now.high)];
++    // in a corner the end of the lead may be out of reach: as near as it can get is near enough
++    const there = Math.hypot(end[0] - at.x, end[1] - at.y) < size * 0.015;
++    if (!there && (far > lead * (this.#busy ? 1.02 : 1.3) || (far < lead * 0.72 && this.#still > 1.2 && mood.cuddle < 0.1 && mood.hug < 0.1))) this.#busy = true;
++    else if (Math.hypot(...this.#v) < 4) this.#busy = false;
++    const rest = pouncing || this.#waking > 0 || this.#dizzy < DIZZY || !this.#busy;
++    const goal = rest ? [at.x, at.y] : end;
+     const stiff = 5.8 * this.speed;
+     const [x0, y0] = [at.x, at.y];
+     [at.x, this.#v[0]] = ease(at.x, this.#v[0], goal[0], stiff, dt);
+@@ -176,7 +185,7 @@ export class Instinct {
+       mood.crouch += (Number(mood.t < 0.38) - mood.crouch) * near(0.05);
+       if (mood.t > 0.4) {
+         // the way is set when it leaves the ground
+-        this.#leap ??= { x: at.x, y: at.y, tx: keep(now.x + (dx / far) * lead * 0.7, now.wide), ty: keep(now.y + (dy / far) * lead * 0.7, now.high) };
++        this.#leap ??= { x: at.x, y: at.y, tx: keep(now.x + (dx / far) * Math.min(lead, size * LEAD) * 0.7, now.wide), ty: keep(now.y + (dy / far) * Math.min(lead, size * LEAD) * 0.7, now.high) };
+         const { x, y, tx, ty } = this.#leap;
+         const k = smooth(0.38, 0.8, mood.t);
+         [at.x, at.y, this.#v] = [x + (tx - x) * k, y + (ty - y) * k, [0, 0]];
+@@ -196,7 +205,7 @@ export class Instinct {
+     [mood.stride, mood.run] = [this.gait === 'walk' || this.gait === 'hop' ? stride : 0, run];
+     // whoever has wings takes a few steps on foot, and flies when it is further; it hovers beside you for a while before it lands
+     if (this.wings === 'fly' || this.wings === 'hover') {
+-      this.#near = this.#busy && (off > 2.1 || (mood.aloft && this.#pace > 0.5)) && !pouncing ? 0 : this.#near + dt;
++      this.#near = this.#busy && (off > 2.1 + Math.max(0, this.reach - LEAD) || (mood.aloft && this.#pace > 0.5)) && !pouncing ? 0 : this.#near + dt;
+       mood.aloft = this.#dizzy > DIZZY && (this.wings === 'hover' ? this.#still < SLEEP - 1 : this.#near < 1.5);
+       mood.stride = stride;
+     }
+diff --git a/vendor/wobblekin/src/lib/solid/stage.ts b/vendor/wobblekin/src/lib/solid/stage.ts
+index 4f3a26f..5d67c99 100644
+--- a/vendor/wobblekin/src/lib/solid/stage.ts
++++ b/vendor/wobblekin/src/lib/solid/stage.ts
+@@ -338,7 +338,7 @@ const FORMS: Partial<Record<SolidId, Omit<Plain, 'name' | 'frame' | 'grain'>>> =
+   plush: { form: 'round', nap: 0.05, puff: 0.006 }, balloon: { form: 'round', puff: 0.03 }, paper: { form: 'card' }, brick: { form: 'cube' },
+ };
+ /** The same for one with a body of its own. False while it is still being modelled. */
+-function groom(g: WebGL2RenderingContext, f: Figure, w: number, h: number, sharp: number): boolean {
++function groom(g: WebGL2RenderingContext, f: Figure, w: number, h: number, sharp: number, spot?: readonly [number, number]): boolean {
+   const kind = f.art.pet!;
+   // a small picture needs fewer corners; a large one shows the small body until its own is ready
+   const best = f.look === 'brick' ? 0 : h * sharp > 330 ? 1 : 0.6;
+@@ -391,7 +391,7 @@ function groom(g: WebGL2RenderingContext, f: Figure, w: number, h: number, sharp
+     yaw, twist,
+     pitch: act ? act.pitch : 0.07 + f.pitch * 0.5 + f.tip, lean: act?.lean ?? 0, dip: act ? act.dip - 0.7 * Math.sin(act.dip) : 0,
+     lift: act ? act.lift * 2 : leap * 0.42, tall: (act?.tall ?? 1) * (1 - press), wide: (act?.wide ?? 1) * (1 + press * 0.7),
+-    middle: [(vx + vw / 2 - (x0 + x1) / 2) / unit, ((y1 - vy - vh / 2) * back) / unit], half: [(half * W) / H, half], width: W, height: H,
++    middle: [(vx + vw / 2 - (x0 + x1) / 2) / unit, ((y1 - vy - vh / 2) * back) / unit], half: [(half * W) / H, half], width: W, height: H, spot,
+     sun: [-0.45 + f.yaw * 0.5, 0.85, 0.6],
+     coat: dye(f, kind.coat),
+     fluff: f.depth,
+@@ -446,7 +446,7 @@ const shade = (hex: string, k: number) => {
+   return `#${c.map((v, i) => Math.round(255 * v * k ** (1 + i * warm)).toString(16).padStart(2, '0')).join('')}`;
+ };
+ /** Copy the hidden canvas onto a visible one. */
+-function hand(canvas: HTMLCanvasElement, w: number, h: number, sharp: number, f: Figure) {
++function hand(canvas: HTMLCanvasElement, w: number, h: number, sharp: number, f: Figure, from = board, [x, y]: readonly [number, number] = [0, 0]) {
+   const c = canvas.getContext('2d');
+   if (!c) return;
+   if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+@@ -455,7 +455,7 @@ function hand(canvas: HTMLCanvasElement, w: number, h: number, sharp: number, f:
+   if (f.halo && furry(f)) glow(c, f, f.halo, w, h);
+   c.imageSmoothingQuality = 'high';
+   const [W, H] = [Math.round(w * sharp), Math.round(h * sharp)];
+-  c.drawImage(board, 0, board.height - H, W, H, 0, 0, w, h);
++  c.drawImage(from, x, from.height - y - H, W, H, 0, 0, w, h);
+   if (f.act && f.act.asleep > 0.6) snore(c, f, w, h);
+   const mood = f.act?.mood ?? f.mood;
+   if (mood.love > 0.02) hearts(c, f, mood, w, h);
+@@ -783,6 +783,9 @@ function tick(now: number) {
+   let left = chased ? Math.min(quota, 12) : quota;
+   let fresh = performance.now() + 9;
+   let more = false;
++  const small = failed ? [] : live.filter((f) => !f.driver && f.look === 'fluffy' && furry(f) && Math.max(f.width, f.height) < 300 && (!resting(f) || f.dirty || f.stale));
++  const batch = small.length > 2;
++  const together = new Set(batch && performance.now() > rested ? small : []);
+   for (const f of live) {
+     if (f.driver) {
+       if (f.act?.slow && now - f.drawn < 48) continue;
+@@ -793,32 +796,83 @@ function tick(now: number) {
+     }
+     if (resting(f) && !f.dirty && !f.stale) continue;
+     more = true;
++    if (batch && small.includes(f)) continue;
+     if (left < 1) break;
+-    // building a body takes longer than drawing one, so only a few in a frame
+-    if (f.stale && performance.now() > fresh) continue;
++    // building a body takes longer than drawing one, so only a few in a frame; a furry one is modelled elsewhere, and must not wait behind a slow drawing
++    if (f.stale && !furry(f) && performance.now() > fresh) continue;
+     left--;
+-    const dt = f.drawn ? Math.min(0.25, (now - f.drawn) / 1000) : 0.016;
+-    if (quiet() && !f.held) {
+-      // go straight to the resting pose
+-      if (!f.spin && !f.jump) {
+-        const [yaw, pitch] = aim(f, now);
+-        Object.assign(f, { yaw, pitch, vy: 0, vp: 0, gaze: [0, 0] });
+-      } else step(f, now, dt);
+-    } else step(f, now, dt);
++    move(f, now);
+     show(f, now);
+   }
++  if (together.size) crowd([...together], now);
+   prune(now);
+   if (more || live.some((f) => (f.driver ? !!f.act : !resting(f)))) wake();
+ }
+-function show(f: Figure, now: number) {
+-  f.drawn = f.used = now;
+-  f.dirty = false;
++function move(f: Figure, now: number) {
++  const dt = f.drawn ? Math.min(0.25, (now - f.drawn) / 1000) : 0.016;
++  if (quiet() && !f.held) {
++    // go straight to the resting pose
++    if (!f.spin && !f.jump) {
++      const [yaw, pitch] = aim(f, now);
++      Object.assign(f, { yaw, pitch, vy: 0, vp: 0, gaze: [0, 0] });
++    } else step(f, now, dt);
++  } else step(f, now, dt);
++}
++/* To copy one figure from the hidden canvas can take as long as to copy a hundred. So the small ones are drawn side by side, and copied at once. */
++const SHEET = 2048;
++let sheet: CanvasRenderingContext2D | null = null;
++let rested = 0;
++function crowd(all: Figure[], now: number) {
++  const g = start();
++  if (!g || g.isContextLost()) return;
++  const began = performance.now();
++  const wide = Math.min(SHEET, g.getParameter(g.MAX_RENDERBUFFER_SIZE));
++  const cells = all.map((f) => { const [w, h] = extent(f); const sharp = Math.max(w, h) < 260 ? 1 : 1.5; return { f, w, h, sharp, W: Math.round(w * sharp), H: Math.round(h * sharp), at: [0, 0] as [number, number] }; }).sort((a, b) => b.H - a.H);
++  // about square
++  const row = Math.min(wide, Math.max(cells[0].W, ...cells.map((c) => c.W), Math.ceil(Math.sqrt(cells.reduce((sum, c) => sum + c.W * c.H, 0)) / 256) * 256));
++  while (cells.length) {
++    let [x, y, high] = [0, 0, 0];
++    const page: typeof cells = [];
++    while (cells.length) {
++      const c = cells[0];
++      if (x + c.W > row) [x, y, high] = [0, y + high, 0];
++      if (page.length && y + c.H > wide) break;
++      c.at = [x, y];
++      [x, high] = [x + c.W, Math.max(high, c.H)];
++      page.push(cells.shift()!);
++    }
++    room(row, y + high);
++    const done = page.filter(({ f, w, h, sharp, at }) => {
++      move(f, now);
++      f.drawn = f.used = now;
++      f.dirty = false;
++      return groom(g, f, w, h, sharp, at);
++    });
++    if (!done.length) continue;
++    sheet ??= document.createElement('canvas').getContext('2d')!;
++    const to = sheet.canvas;
++    if (to.width !== board.width || to.height !== board.height) [to.width, to.height] = [board.width, board.height];
++    else sheet.clearRect(0, 0, to.width, to.height);
++    sheet.drawImage(board, 0, 0);
++    for (const { f, w, h, sharp, at } of done) hand(f.canvas, w, h, sharp, f, to, at);
++  }
++  // no more than half of the time goes into it
++  rested = performance.now() + Math.min(150, Math.max(12, performance.now() - began));
++}
++/** Pixels across and down, and how much larger it is drawn. */
++function extent(f: Figure): [w: number, h: number, sharp: number] {
+   const ratio = Math.min(2, f.canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1);
+   const [w, h] = [Math.max(1, Math.round(f.width * ratio)), Math.max(1, Math.round(f.height * ratio))];
+-  if (failed || !start()) return flat(f, w, h);
+   // drawn larger and scaled down, which smooths the edges
+   // (fur has smooth edges already)
+   const sharp = Math.min(f.look === 'fluffy' && furry(f) ? 1.5 : 2, Math.max(1, Math.sqrt((f.look === 'fluffy' && furry(f) ? 9e5 : 3.4e6) / (w * h))));
++  return [w, h, sharp];
++}
++function show(f: Figure, now: number) {
++  f.drawn = f.used = now;
++  f.dirty = false;
++  const [w, h, sharp] = extent(f);
++  if (failed || !start()) return flat(f, w, h);
+   if (paint(f, now, w, h, sharp)) hand(f.canvas, w, h, sharp, f);
+ }
+ /** Keep only the bodies used lately. */

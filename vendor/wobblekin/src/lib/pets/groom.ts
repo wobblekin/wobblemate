@@ -30,6 +30,8 @@ export interface Shot {
   half: readonly [number, number];
   /** Pixels. */
   width: number; height: number;
+  /** Where on the canvas, in pixels from the lower left corner. Left out, in that corner, and the rest is wiped. */
+  spot?: readonly [number, number];
   sun: readonly [number, number, number];
   coat: Coat;
   /** Length of the fur, 1 is normal. */
@@ -227,10 +229,11 @@ export class Groomer {
     return frame;
   }
 
-  /** Draw it in the lower left corner of the canvas. Gives where it shines, from -1 to 1 on the picture, and how far, if it does. */
+  /** Draw it on the canvas. Gives where it shines, from -1 to 1 on the picture, and how far, if it does. */
   draw(o: Shot): [x: number, y: number, wide: number, high: number] | null {
     const g = this.#g;
     const { kind, plain } = o;
+    const [sx, sy] = o.spot ?? [0, 0];
     const { stance, face, whole } = hold(o.mood, o.extra ?? { shut: 0, dizzy: false }, kind);
     stance.head[4] += o.twist;
     let start = this.#starts.get(kind);
@@ -254,10 +257,10 @@ export class Groomer {
     const halo: ReturnType<Groomer['draw']> = spot ? [(spot[0] - o.middle[0]) / o.half[0], (spot[1] - o.middle[1]) / o.half[1], shines!.size / o.half[0], shines!.size / o.half[1]] : null;
     const { body: skin, count, lines, hairs } = this.#load(kind, workOf(kind, o.fine).body!);
 
-    g.bindFramebuffer(g.FRAMEBUFFER, plain ? plain.frame : this.#room(o.width, o.height));
-    g.viewport(0, 0, o.width, o.height);
+    g.bindFramebuffer(g.FRAMEBUFFER, plain ? plain.frame : this.#room(sx + o.width, sy + o.height));
+    g.viewport(sx, sy, o.width, o.height);
     g.enable(g.SCISSOR_TEST);
-    g.scissor(0, 0, o.width, o.height);
+    g.scissor(sx, sy, o.width, o.height);
     g.enable(g.DEPTH_TEST);
     g.depthFunc(g.LEQUAL);
     g.depthMask(true);
@@ -350,8 +353,8 @@ export class Groomer {
     // on to the canvas
     g.bindFramebuffer(g.READ_FRAMEBUFFER, this.#frame!.frame);
     g.bindFramebuffer(g.DRAW_FRAMEBUFFER, null);
-    g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 0]);
-    g.blitFramebuffer(0, 0, o.width, o.height, 0, 0, o.width, o.height, g.COLOR_BUFFER_BIT, g.NEAREST);
+    if (!o.spot) g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 0]);
+    g.blitFramebuffer(sx, sy, sx + o.width, sy + o.height, sx, sy, sx + o.width, sy + o.height, g.COLOR_BUFFER_BIT, g.NEAREST);
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     g.activeTexture(g.TEXTURE0);
     return halo;

@@ -338,7 +338,7 @@ const FORMS: Partial<Record<SolidId, Omit<Plain, 'name' | 'frame' | 'grain'>>> =
   plush: { form: 'round', nap: 0.05, puff: 0.006 }, balloon: { form: 'round', puff: 0.03 }, paper: { form: 'card' }, brick: { form: 'cube' },
 };
 /** The same for one with a body of its own. False while it is still being modelled. */
-function groom(g: WebGL2RenderingContext, f: Figure, w: number, h: number, sharp: number): boolean {
+function groom(g: WebGL2RenderingContext, f: Figure, w: number, h: number, sharp: number, spot?: readonly [number, number]): boolean {
   const kind = f.art.pet!;
   // a small picture needs fewer corners; a large one shows the small body until its own is ready
   const best = f.look === 'brick' ? 0 : h * sharp > 330 ? 1 : 0.6;
@@ -391,7 +391,7 @@ function groom(g: WebGL2RenderingContext, f: Figure, w: number, h: number, sharp
     yaw, twist,
     pitch: act ? act.pitch : 0.07 + f.pitch * 0.5 + f.tip, lean: act?.lean ?? 0, dip: act ? act.dip - 0.7 * Math.sin(act.dip) : 0,
     lift: act ? act.lift * 2 : leap * 0.42, tall: (act?.tall ?? 1) * (1 - press), wide: (act?.wide ?? 1) * (1 + press * 0.7),
-    middle: [(vx + vw / 2 - (x0 + x1) / 2) / unit, ((y1 - vy - vh / 2) * back) / unit], half: [(half * W) / H, half], width: W, height: H,
+    middle: [(vx + vw / 2 - (x0 + x1) / 2) / unit, ((y1 - vy - vh / 2) * back) / unit], half: [(half * W) / H, half], width: W, height: H, spot,
     sun: [-0.45 + f.yaw * 0.5, 0.85, 0.6],
     coat: dye(f, kind.coat),
     fluff: f.depth,
@@ -446,7 +446,7 @@ const shade = (hex: string, k: number) => {
   return `#${c.map((v, i) => Math.round(255 * v * k ** (1 + i * warm)).toString(16).padStart(2, '0')).join('')}`;
 };
 /** Copy the hidden canvas onto a visible one. */
-function hand(canvas: HTMLCanvasElement, w: number, h: number, sharp: number, f: Figure) {
+function hand(canvas: HTMLCanvasElement, w: number, h: number, sharp: number, f: Figure, from = board, [x, y]: readonly [number, number] = [0, 0]) {
   const c = canvas.getContext('2d');
   if (!c) return;
   if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
@@ -455,7 +455,7 @@ function hand(canvas: HTMLCanvasElement, w: number, h: number, sharp: number, f:
   if (f.halo && furry(f)) glow(c, f, f.halo, w, h);
   c.imageSmoothingQuality = 'high';
   const [W, H] = [Math.round(w * sharp), Math.round(h * sharp)];
-  c.drawImage(board, 0, board.height - H, W, H, 0, 0, w, h);
+  c.drawImage(from, x, from.height - y - H, W, H, 0, 0, w, h);
   if (f.act && f.act.asleep > 0.6) snore(c, f, w, h);
   const mood = f.act?.mood ?? f.mood;
   if (mood.love > 0.02) hearts(c, f, mood, w, h);
@@ -783,6 +783,9 @@ function tick(now: number) {
   let left = chased ? Math.min(quota, 12) : quota;
   let fresh = performance.now() + 9;
   let more = false;
+  const small = failed ? [] : live.filter((f) => !f.driver && f.look === 'fluffy' && furry(f) && Math.max(f.width, f.height) < 300 && (!resting(f) || f.dirty || f.stale));
+  const batch = small.length > 2;
+  const together = new Set(batch && performance.now() > rested ? small : []);
   for (const f of live) {
     if (f.driver) {
       if (f.act?.slow && now - f.drawn < 48) continue;
@@ -793,32 +796,83 @@ function tick(now: number) {
     }
     if (resting(f) && !f.dirty && !f.stale) continue;
     more = true;
+    if (batch && small.includes(f)) continue;
     if (left < 1) break;
-    // building a body takes longer than drawing one, so only a few in a frame
-    if (f.stale && performance.now() > fresh) continue;
+    // building a body takes longer than drawing one, so only a few in a frame; a furry one is modelled elsewhere, and must not wait behind a slow drawing
+    if (f.stale && !furry(f) && performance.now() > fresh) continue;
     left--;
-    const dt = f.drawn ? Math.min(0.25, (now - f.drawn) / 1000) : 0.016;
-    if (quiet() && !f.held) {
-      // go straight to the resting pose
-      if (!f.spin && !f.jump) {
-        const [yaw, pitch] = aim(f, now);
-        Object.assign(f, { yaw, pitch, vy: 0, vp: 0, gaze: [0, 0] });
-      } else step(f, now, dt);
-    } else step(f, now, dt);
+    move(f, now);
     show(f, now);
   }
+  if (together.size) crowd([...together], now);
   prune(now);
   if (more || live.some((f) => (f.driver ? !!f.act : !resting(f)))) wake();
+}
+function move(f: Figure, now: number) {
+  const dt = f.drawn ? Math.min(0.25, (now - f.drawn) / 1000) : 0.016;
+  if (quiet() && !f.held) {
+    // go straight to the resting pose
+    if (!f.spin && !f.jump) {
+      const [yaw, pitch] = aim(f, now);
+      Object.assign(f, { yaw, pitch, vy: 0, vp: 0, gaze: [0, 0] });
+    } else step(f, now, dt);
+  } else step(f, now, dt);
+}
+/* To copy one figure from the hidden canvas can take as long as to copy a hundred. So the small ones are drawn side by side, and copied at once. */
+const SHEET = 2048;
+let sheet: CanvasRenderingContext2D | null = null;
+let rested = 0;
+function crowd(all: Figure[], now: number) {
+  const g = start();
+  if (!g || g.isContextLost()) return;
+  const began = performance.now();
+  const wide = Math.min(SHEET, g.getParameter(g.MAX_RENDERBUFFER_SIZE));
+  const cells = all.map((f) => { const [w, h] = extent(f); const sharp = Math.max(w, h) < 260 ? 1 : 1.5; return { f, w, h, sharp, W: Math.round(w * sharp), H: Math.round(h * sharp), at: [0, 0] as [number, number] }; }).sort((a, b) => b.H - a.H);
+  // about square
+  const row = Math.min(wide, Math.max(cells[0].W, ...cells.map((c) => c.W), Math.ceil(Math.sqrt(cells.reduce((sum, c) => sum + c.W * c.H, 0)) / 256) * 256));
+  while (cells.length) {
+    let [x, y, high] = [0, 0, 0];
+    const page: typeof cells = [];
+    while (cells.length) {
+      const c = cells[0];
+      if (x + c.W > row) [x, y, high] = [0, y + high, 0];
+      if (page.length && y + c.H > wide) break;
+      c.at = [x, y];
+      [x, high] = [x + c.W, Math.max(high, c.H)];
+      page.push(cells.shift()!);
+    }
+    room(row, y + high);
+    const done = page.filter(({ f, w, h, sharp, at }) => {
+      move(f, now);
+      f.drawn = f.used = now;
+      f.dirty = false;
+      return groom(g, f, w, h, sharp, at);
+    });
+    if (!done.length) continue;
+    sheet ??= document.createElement('canvas').getContext('2d')!;
+    const to = sheet.canvas;
+    if (to.width !== board.width || to.height !== board.height) [to.width, to.height] = [board.width, board.height];
+    else sheet.clearRect(0, 0, to.width, to.height);
+    sheet.drawImage(board, 0, 0);
+    for (const { f, w, h, sharp, at } of done) hand(f.canvas, w, h, sharp, f, to, at);
+  }
+  // no more than half of the time goes into it
+  rested = performance.now() + Math.min(150, Math.max(12, performance.now() - began));
+}
+/** Pixels across and down, and how much larger it is drawn. */
+function extent(f: Figure): [w: number, h: number, sharp: number] {
+  const ratio = Math.min(2, f.canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1);
+  const [w, h] = [Math.max(1, Math.round(f.width * ratio)), Math.max(1, Math.round(f.height * ratio))];
+  // drawn larger and scaled down, which smooths the edges
+  // (fur has smooth edges already)
+  const sharp = Math.min(f.look === 'fluffy' && furry(f) ? 1.5 : 2, Math.max(1, Math.sqrt((f.look === 'fluffy' && furry(f) ? 9e5 : 3.4e6) / (w * h))));
+  return [w, h, sharp];
 }
 function show(f: Figure, now: number) {
   f.drawn = f.used = now;
   f.dirty = false;
-  const ratio = Math.min(2, f.canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1);
-  const [w, h] = [Math.max(1, Math.round(f.width * ratio)), Math.max(1, Math.round(f.height * ratio))];
+  const [w, h, sharp] = extent(f);
   if (failed || !start()) return flat(f, w, h);
-  // drawn larger and scaled down, which smooths the edges
-  // (fur has smooth edges already)
-  const sharp = Math.min(f.look === 'fluffy' && furry(f) ? 1.5 : 2, Math.max(1, Math.sqrt((f.look === 'fluffy' && furry(f) ? 9e5 : 3.4e6) / (w * h))));
   if (paint(f, now, w, h, sharp)) hand(f.canvas, w, h, sharp, f);
 }
 /** Keep only the bodies used lately. */

@@ -38,6 +38,19 @@ test('it comes to the pointer on any screen, and its window with it', () => {
   }
 });
 
+test('it keeps the distance you choose, also in a corner, and settles there', () => {
+  for (const size of [56, 128, 200]) for (const far of [0.6, 0.78, 2, 4]) for (const [x, y] of [[0, 500], [-1900, 20], [1900, 1060], [0, 10], [-1500, 540]]) {
+    const r = new Roam(desk, size, 0, {});
+    r.mind.reach = far;
+    r.feel(at(x, y));
+    const { to, doing } = run(r, 20);
+    const half = windowOf(size);
+    const off = Math.hypot(to[0] + half - x, to[1] + half - y) / (size * 2);
+    assert.ok(off > far * 0.6 && off < far * 1.35, `${off} instead of ${far}, size ${size}, at ${x},${y}`);
+    assert.equal(doing, 'sleep', `size ${size}, ${far} away, at ${x},${y}`);
+  }
+});
+
 test('a click between two frames is felt once', () => {
   const r = new Roam(desk, 100, 0, {});
   r.feel(at(0, 500));
