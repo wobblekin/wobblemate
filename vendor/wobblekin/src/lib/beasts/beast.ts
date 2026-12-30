@@ -47,6 +47,8 @@ export interface Beast<P extends Record<string, Rgb> = Record<string, Rgb>> {
   heat?: number;
   /** Fur: layers, length and how fine. */
   fur?: { layers: number; long: number; fine: number; /** Upright, 0 to 1. */ stand?: number };
+  /** Which way the air moves and how hard: about 1 is a fresh wind. */
+  wind?: Vec;
   /** How much like metal its scales shine, 0 to 1. */
   gloss?: number;
   /** Plates of its hide in one unit of length. */

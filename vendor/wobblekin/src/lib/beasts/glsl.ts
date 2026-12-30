@@ -14,6 +14,11 @@ void frameOf(vec3 n, out vec3 a, out vec3 b) { float s = n.z >= 0. ? 1. : -1., k
 /** Joints of now and of a moment ago: three rows each. */
 const BONES = `
 layout(std140) uniform Bones { vec4 bone[768]; };
+// Wind comes in fronts that travel over the creature, one behind the other.
+float gust(vec3 q, float t) {
+  float front = dot(q, wind) * 3.4 / (length(wind) + .01) - t * 2.6;
+  return .34 + .10 * sin(t * .47) + .24 * sin(front) + .15 * sin(front * 2.27 + q.y * 3.1 + 1.7);
+}
 vec3 put(int set, float t, float fur, out vec3 n, out vec3 f) {
   vec4 a = vec4(0.), b = vec4(0.), c = vec4(0.);
   for (int i = 0; i < 4; i++) {
@@ -29,6 +34,14 @@ vec3 put(int set, float t, float fur, out vec3 n, out vec3 f) {
   float flex = max(0., flowIn.w);
   float u = t * 2.1 + dot(p, vec3(2.3, 1.7, 2.9)), v = t * 5.3 + dot(p, vec3(7.1, 9.2, 5.3));
   w += flex * breeze * (n * (sin(u) * .11 + sin(v) * .035) + cross(n, f) * (cos(u * .83) * .06 + cos(v * 1.1) * .02));
+  // each loose end leans with the wind, and shortens a little as it bends over
+  float blow = gust(w, t) * breeze;
+  vec3 push = wind * blow * flex;
+  // it cannot blow through the skin underneath: there it slides along it
+  push -= n * min(0., dot(push, n)) * .85;
+  w += push * (1. + .16 * sin(v * 1.7)) - f * length(push) * .30;
+  if (matter == 3 || flex > 0.) f = normalize(f + wind * blow * (matter == 3 ? .75 : .9 * flex));
+  if (fur > 0.) w += wind * blow * tint.a * furry * fur * fur * .75;
   if (fur > 0.) w += (n * stand * (1. - .3 * fur) + f * (1. - stand * .6) * fur - vec3(0., .12, 0.) * fur) * tint.a * furry * fur;
   return w;
 }`;
@@ -41,7 +54,8 @@ layout(location = 4) in vec4 flowIn;
 layout(location = 5) in uvec4 joints;
 layout(location = 6) in vec4 pulls;
 uniform mat4 lens, seenNow, seenThen;
-uniform float time, then, shells, layer, furry, breeze, stand;`;
+uniform float time, then, shells, layer, furry, breeze, stand;
+uniform vec3 wind;`;
 
 export const SKIN_V = `#version 300 es
 precision highp float;
@@ -92,7 +106,7 @@ export const SKIN_F = `#version 300 es
 ${TOOLS}
 in vec3 vN, vF, vG, vC, vP, vW, vNow, vThen; in vec4 uv;
 flat in int matter;
-uniform vec3 eyeAt;
+uniform vec3 eyeAt, glint;
 uniform float time, heat, furFine, gloss, tick, pebble;
 layout(location = 0) out vec4 color;   // colour, roughness
 layout(location = 1) out vec4 lean;    // which way it faces, which way its hair lies, whether it is hair
@@ -182,7 +196,10 @@ void main() {
     float down = smoothstep(.34, .05, v);
     n = normalize(n + s * sign(uv.x) * (side * .42 - .12) + f * line * .13);
     c *= .93 + .10 * line + (noise(vec3(barb * .45, extra * 50., sign(uv.x))) - .5) * .20;
-    c *= mix(.58, 1.06, smoothstep(0., .5, v));
+    c *= mix(.34, 1.10, smoothstep(0., .62, v)) * (.80 + .40 * hash(vec3(floor(extra * 97.), 3., 5.)));
+    // a pale hem, and the shade of the feather above
+    float hem = smoothstep(.70, .97, side / max(.05, w)) + smoothstep(.90, .98, v);
+    c = mix(c, c * 1.12 + .055, min(1., hem) * smoothstep(.35, .8, v) * .75);
     float quill = smoothstep(.085, .03, side) * (1. - v * .75);
     c = mix(c, mix(c * .45, c * .8 + .22, .55), quill * .8);
     hair = normalize(f * .55 + s * sign(uv.x) * .85);
@@ -190,8 +207,8 @@ void main() {
     if (heat <= 0.) {
       // the colour is in the build of the feather, so it turns from gold through green to blue
       float turn = 1. - max(0., dot(n, look)), green = smoothstep(.02, .16, c.g - max(c.r, c.b * .55));
-      c = mix(c, vec3(c.r * .45, c.g * .88, c.g * .62 + c.b * .6), green * smoothstep(.15, .85, turn + (v - .5) * .3));
-      c += green * vec3(.10, .07, 0.) * smoothstep(.35, .0, turn);
+      c = mix(c, vec3(c.r * .45, c.g * .88, c.g * .62 + c.b * .6), green * smoothstep(.10, .75, turn + (v - .5) * .4 + (extra - .5) * .35));
+      c += green * vec3(.16, .10, -.02) * smoothstep(.40, .0, turn - (extra - .5) * .3) * v;
       shine = .08 + green * .35; rough = .40 - green * .08;
     } else {
       float burn = smoothstep(.55, 1.12, v + (fbm(vec3(vP.xy * 5., v * 3. - time * 1.6)) - .5) * .9);
@@ -199,35 +216,45 @@ void main() {
       c = mix(c, mix(vec3(1., .26, .03), vec3(1., .74, .22), burn), burn * .45 * step(.5, heat));
     }
   } else if (matter == 4) {
-    // a lock is many hairs: each ends where it likes
+    // a lock is many hairs that part towards the end, each going its own length
     float v = uv.y, w = lockWide(v), e = abs(uv.x) / max(.02, w);
     if (e > 1.) discard;
-    float k = noise(vec3(uv.x * 4.5 + extra * 53., v * .9, extra * 37.)) * .45 + noise(vec3(uv.x * 11. + extra * 91., v * 1.3, extra * 17.)) * .55;
-    if (k < mix(.26, .54, v * v) + .26 * e * e) discard;
-    c *= mix(.62, 1.08, smoothstep(0., .7, v)) * (.60 + .80 * k);
-    c = mix(c, c * vec3(1.16, 1.05, .86) + .015, smoothstep(.55, .75, k) * v);
-    n = normalize(n + s * (uv.x * .55 + (k - .5) * 1.1));
-    hair = normalize(f + s * (k - .5) * .5);
-    rough = .42; through = .42; open = mix(.55, 1., smoothstep(0., .8, v)); kind = .67;
+    float bend = uv.x + sin(v * 5. + extra * 40.) * .10 * v;
+    float k = noise(vec3(bend * 7. + extra * 53., v * .8, extra * 37.)) * .5 + noise(vec3(bend * 19. + extra * 91., v * 1.1, extra * 17.)) * .5;
+    float thin = noise(vec3(bend * 34. + extra * 71., v * 1.4, extra * 29.));
+    if (k * .7 + thin * .3 < mix(.08, .56, v * v) + .26 * e * e * e) discard;
+    c *= mix(.46, 1.08, smoothstep(0., .62, v)) * (.42 + .72 * k + .46 * thin);
+    c = mix(c, c * vec3(1.18, 1.06, .84) + .02, smoothstep(.56, .78, k) * v);
+    n = normalize(n + s * (uv.x * .75 + (k - .5) * .9));
+    hair = normalize(f + s * (k - .5) * .4);
+    rough = .36; through = .48; open = mix(.45, 1., smoothstep(0., .75, v)); kind = .67;
   } else if (matter == 5) {
-    // the iris sits behind a clear dome, so it slides under it as the eye turns
+    // the iris is a bowl behind a clear dome, so it slides under it as the eye turns
     vec3 a = normalize(cross(vec3(0., 1., 0.), f)), b = cross(f, a);
     float up = dot(n, f);
     vec3 in_ = refract(-look, n, .75);
-    vec2 q = uv.xy + vec2(dot(in_, a), dot(in_, b)) / max(.35, -dot(in_, f)) * .16 * step(0., up);
+    vec2 q = uv.xy + vec2(dot(in_, a), dot(in_, b)) / max(.35, -dot(in_, f)) * .13 * step(0., up);
     float r = length(q), t = atan(q.y, q.x);
-    float slit = length(q * vec2(mix(1., 2.7, extra), mix(1., .86, extra)));
-    float pupil = smoothstep(mix(.235, .30, extra), mix(.205, .27, extra), slit);
-    float fibre = noise(vec3(cos(t) * 9., sin(t) * 9., r * 3.)) * .5 + noise(vec3(cos(t) * 27., sin(t) * 27., r * 2.)) * .5;
-    float ring = smoothstep(.36, .20, r);
-    vec3 iris = c * c * (.38 + 1.25 * fibre) + c * vec3(.42, .30, .16) * ring * (.4 + fibre);
-    iris *= mix(1., .16, smoothstep(.40, .555, r)) * mix(1.25, .62, smoothstep(-.45, .45, q.y));
-    vec3 white = mix(vec3(.50, .42, .36), vec3(.20, .11, .09), smoothstep(.6, 1., r));
-    c = sqrt(mix(mix(iris, white, smoothstep(.55, .60, r)), vec3(.003), max(pupil, smoothstep(.045, .0, abs(r - .565)) * .8)));
-    // light gathers on the side away from the lamp
-    glow = (1. - max(pupil, smoothstep(.48, .56, r))) * smoothstep(.2, -.45, q.y) * .10;
+    float slit = length(q * vec2(mix(1., 3.1, extra), mix(1., .80, extra)));
+    float pupil = smoothstep(mix(.300, .34, extra), mix(.262, .29, extra), slit);
+    float fibre = noise(vec3(cos(t) * 8., sin(t) * 8., r * 2.5)) * .5 + noise(vec3(cos(t) * 24., sin(t) * 24., r * 1.5)) * .5;
+    // dark at the rim, bright in the middle, and a pool of light low down where it gathers
+    float pool = smoothstep(.05, -.50, q.y) * smoothstep(.56, .34, r);
+    vec3 iris = c * c * (.42 + 1.15 * fibre) + c * vec3(.40, .30, .18) * smoothstep(.44, .26, r) * (.35 + fibre);
+    iris = iris * mix(1.05, .52, smoothstep(-.35, .45, q.y)) + c * c * pool * 1.5;
+    iris *= mix(1., .10, smoothstep(.44, .575, r));
+    vec3 white = mix(vec3(.84, .79, .74), vec3(.42, .30, .27), smoothstep(.58, 1., r)) * mix(1., .42, smoothstep(-.1, .6, q.y));
+    c = sqrt(mix(mix(iris, white, smoothstep(.565, .60, r)), vec3(.0025), max(pupil, smoothstep(.040, .0, abs(r - .575)) * .7)));
+    glow = (1. - max(pupil, smoothstep(.48, .56, r))) * (.05 + pool * .30);
+    // a window of light in it, and a small one opposite: what makes an eye look alive
+    vec3 back = reflect(-look, n);
+    vec2 m = vec2(dot(back, normalize(cross(vec3(0., 1., 0.), glint))), dot(back, normalize(cross(glint, cross(vec3(0., 1., 0.), glint)))));
+    float win = step(0., dot(back, glint)) * smoothstep(.34, .27, length(m * vec2(1., .86)));
+    vec3 low = normalize(vec3(-glint.x, -glint.y * .55, glint.z)); if (dot(low, look) < 0.) low = reflect(low, look);
+    float spot = smoothstep(.955, .975, dot(back, low)) * .55;
+    c = mix(c, vec3(1.), max(win, spot)); glow = max(glow, max(win * .95, spot * .7));
     n = normalize(mix(n, n + f * .35, smoothstep(.62, .3, length(uv.xy))));
-    rough = .045; shine = .04;
+    rough = .05; shine = .02;
   } else if (matter == 6) {
     float v = uv.y, rays = 4. + extra * 26.;
     // rays that fork on their way out, with film between them

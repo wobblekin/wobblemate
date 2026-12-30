@@ -10,6 +10,8 @@ export class Pose {
   /** Three rows of four for each joint: from where a joint was made to where it is. */
   skin: Float32Array;
   #world: Float32Array;
+  /** Joints that turn about a line of their own, like the lid of an eye. */
+  #about = new Map<number, [Vec, number]>();
   constructor(bones: Skeleton) {
     const n = bones.joints.length;
     this.bones = bones;
@@ -20,6 +22,7 @@ export class Pose {
     this.turns.fill(0);
     this.moves.fill(0);
     this.sizes.fill(1);
+    this.#about.clear();
   }
   turn(name: string, x = 0, y = 0, z = 0) {
     const i = this.bones.of(name) * 3;
@@ -33,6 +36,8 @@ export class Pose {
     this.moves[i + 1] += y;
     this.moves[i + 2] += z;
   }
+  /** Turn a joint about any line, instead of its other turns. */
+  about(name: string, line: Vec, degrees: number) { this.#about.set(this.bones.of(name), [line, degrees * RAD]); }
   scale(name: string, s: number) { this.sizes[this.bones.of(name)] *= s; }
   /** Turn a run of joints, each by what `fn` says for its place from 0 to 1. */
   chain(name: string, count: number, fn: (t: number, i: number) => [number, number, number]) {
@@ -46,6 +51,13 @@ export class Pose {
       const [ca, sa, cb, sb, cc, sc] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b), Math.cos(c), Math.sin(c)];
       const k = this.sizes[i];
       const r = [cc * cb * k, (cc * sb * sa - sc * ca) * k, (cc * sb * ca + sc * sa) * k, sc * cb * k, (sc * sb * sa + cc * ca) * k, (sc * sb * ca - cc * sa) * k, -sb * k, cb * sa * k, cb * ca * k];
+      const own = this.#about.get(i);
+      if (own) {
+        const [[x, y, z], turn] = own;
+        const [co, si] = [Math.cos(turn), Math.sin(turn)];
+        const v = 1 - co;
+        [x * x * v + co, x * y * v - z * si, x * z * v + y * si, x * y * v + z * si, y * y * v + co, y * z * v - x * si, x * z * v - y * si, y * z * v + x * si, z * z * v + co].forEach((n, q) => (r[q] = n * k));
+      }
       const from = j.parent < 0 ? [0, 0, 0] : joints[j.parent].at;
       const d = [0, 1, 2].map((q) => j.at[q] - from[q] + this.moves[i * 3 + q]);
       const o = i * 12;

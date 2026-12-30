@@ -1,19 +1,22 @@
 import { beast } from '../beast.ts';
 import { any, jitter } from '../dust.ts';
-import { Clay, M, add, along, blend, card, clamp, curve, dot, eyeball, lerp, mottle, offLine, ramp, rgb, scatter, scute, share, sheet, smooth, spike, sweep, times, tube, unit } from '../sculpt.ts';
+import { eyes, gazeOf } from '../eyes.ts';
+import { Clay, M, add, along, blend, card, clamp, curve, dot, lerp, mottle, offLine, ramp, rgb, scatter, scute, share, sheet, smooth, spike, sweep, times, tube, unit } from '../sculpt.ts';
 import type { Corner, Hold, Steps, Vec } from '../sculpt.ts';
 
 /* ── Goldfish ── */
 
 const TAIL = 7;
+const FISH_EYE: Vec = [0.096, 0.052, 0.575];
+const FISH_SEE: Vec = [0.9, 0.1, 0.44];
 export const goldfish = /*#__PURE__*/ beast({
   id: 'goldfish', name: 'Goldfish', about: 'A fantail in gilded scales, with fins that fade to nothing at the edge.', act: 'Dart and bubble', lasts: 1.7,
-  view: { at: [0, 0, -0.3], far: 4.5, turn: 62, tip: 4 },
-  gloss: 1,
+  view: { at: [0, -0.06, -0.5], far: 5.0, turn: 58, tip: 4 },
+  gloss: 1, wind: [0.16, 0.1, -0.5],
   coats: [
-    { name: 'Red gold', colors: { back: '#c8400f', side: '#ee8a2e', belly: '#f6cf94', fin: '#ee6a20', edge: '#fff0dc', eye: '#c88a34', lip: '#f0a070', bubble: '#d8f4ff' }, scene: { high: '#3f8f96', low: '#0c2a30', glow: '#2f6f6a', key: '#fff6e4', rim: '#c4f4ee', bright: 1.05, water: true } },
-    { name: 'Calico', colors: { back: '#3a4562', side: '#e9e4dc', belly: '#fbf7f0', fin: '#d9602f', edge: '#ffffff', eye: '#cfc8b4', lip: '#eec4b0', bubble: '#e4f6ff' }, scene: { high: '#5f9a8c', low: '#122e2c', glow: '#3f7f6f', key: '#fff8ea', rim: '#d4fff0', bright: 1.0, water: true } },
-    { name: 'Black moor', colors: { back: '#17141a', side: '#3a3036', belly: '#7a5a3f', fin: '#2a2228', edge: '#8a6a4a', eye: '#c08a34', lip: '#4a3c40', bubble: '#ffe9c2' }, scene: { high: '#8f7f4a', low: '#241c0e', glow: '#7a6028', key: '#fff0d4', rim: '#ffe0a0', bright: 1.2, water: true } },
+    { name: 'Red gold', colors: { back: '#e23a08', side: '#ff8a1e', belly: '#ffc26a', fin: '#ff5a14', edge: '#fff2dc', eye: '#d07818', lip: '#ff9a6a', bubble: '#d8f4ff' }, scene: { high: '#3f8f96', low: '#0c2a30', glow: '#2f6f6a', key: '#fff6e4', rim: '#c4f4ee', bright: 1.05, water: true } },
+    { name: 'Calico', colors: { back: '#3a4562', side: '#e9e4dc', belly: '#fbf7f0', fin: '#f0601e', edge: '#ffffff', eye: '#4a90c0', lip: '#eec4b0', bubble: '#e4f6ff' }, scene: { high: '#5f9a8c', low: '#122e2c', glow: '#3f7f6f', key: '#fff8ea', rim: '#d4fff0', bright: 1.0, water: true } },
+    { name: 'Black moor', colors: { back: '#17141a', side: '#3a3036', belly: '#7a5a3f', fin: '#2a2228', edge: '#8a6a4a', eye: '#ffb02a', lip: '#4a3c40', bubble: '#ffe9c2' }, scene: { high: '#8f7f4a', low: '#241c0e', glow: '#7a6028', key: '#fff0d4', rim: '#ffe0a0', bright: 1.2, water: true } },
   ],
   *build(mesh, s, c) {
     s.add('root', [0, 0, 0.1]);
@@ -48,7 +51,7 @@ export const goldfish = /*#__PURE__*/ beast({
     const tOf = (t: number) => lerp(START, 1, t);
     tube(mesh, {
       line, wide: (t) => wide(tOf(t)) * 0.985, high: (t) => ((top(tOf(t)) - low(tOf(t))) / 2) * 0.985, sides: 72, weave: [26, 27], hold: (t) => holdZ(zOf(tOf(t))),
-      extra: (_t, a) => 0.25 * smooth(0.36, 0.5, Math.min(a, 1 - a)),
+      extra: (_t, a) => 0.7 * smooth(0.3, 0.44, Math.min(a, 1 - a)),
       shape: (t, a) => 1 + (mottle(t * 9, a * 7) - 0.5) * 0.012,
       color: (t, a) => paint(tOf(t), Math.cos(a * Math.PI * 2), a),
     });
@@ -73,15 +76,15 @@ export const goldfish = /*#__PURE__*/ beast({
       head.limb('head', [0, -0.022, 0.798], [k * 0.034, -0.05, 0.766], 0.0125, 0.012, { k: 0.02 });
       head.limb('jaw', [0, -0.074, 0.79], [k * 0.032, -0.06, 0.764], 0.0125, 0.0115, { k: 0.02 });
       // a low ring for the eye to sit in, and a nostril with its flap
-      const eye: Vec = [k * 0.1, 0.034, 0.602];
-      const see = unit([k * 0.95, 0.1, 0.3]);
-      head.ball('head', add(eye, see, 0.002), 0.0615, { k: 0.028 });
-      head.ball('head', add(eye, see, 0.05), 0.049, { cut: true, k: 0.01, color: '#20100a' });
+      const eye: Vec = [k * FISH_EYE[0], FISH_EYE[1], FISH_EYE[2]];
+      const see = unit([k * FISH_SEE[0], FISH_SEE[1], FISH_SEE[2]]);
+      head.ball('head', add(eye, see, -0.022), 0.098, { k: 0.034 });
+      head.ball('head', add(eye, see, 0.062), 0.078, { cut: true, k: 0.012, color: c.side });
       head.limb('head', [k * 0.054, 0.032, 0.722], [k * 0.063, 0.04, 0.706], 0.0125, 0.01, { k: 0.018 });
       head.ball('head', [k * 0.061, 0.038, 0.727], 0.007, { cut: true, k: 0.005, color: '#2a1008' });
-      eyeball(mesh, s.of('head'), eye, 0.0545, see, c.eye, 0, 0.62);
     }
     head.ball('head', [0, -0.05, 0.802], [0.02, 0.0115, 0.045], { cut: true, color: '#4a1a12', k: 0.009 });
+    yield* eyes(mesh, s, { at: FISH_EYE, r: 0.084, see: FISH_SEE, color: c.eye, zoom: 0.6, lid: blend(rgb(c.side), rgb(c.back), 0.35), line: '#2a0e06', open: [0.97, 0.92], liner: 0.1 });
     const lip = rgb(c.lip);
     yield* head.skin(mesh, 0.0078, (q) => {
       const [x, y, z] = q.at;
@@ -111,7 +114,7 @@ export const goldfish = /*#__PURE__*/ beast({
       at: (u, v) => {
         const l = len(u);
         // cloth folds that deepen towards the edge
-        const ruffle = (Math.sin(u * 17 + v * 2) * 0.03 + Math.sin(u * 41 + 1) * 0.012) * v * v * (0.4 + loose);
+        const ruffle = (Math.sin(u * 17 + v * 2.6) * 0.055 + Math.sin(u * 37 + v * 2 + 1) * 0.024) * v * v * (0.4 + loose);
         return add(add(add(root(u), unit(dir(u)), l * v), sag, l * v * v), [1, 0.2, 0], ruffle);
       },
       hold: (_u, v) => joints(v), color: (u, v) => blend(blend(fin, side, 0.25 * smooth(0.3, 0, v)), edge, smooth(0.45, 1, v + (mottle(u * 6, v * 3, rays * 9) - 0.5) * 0.3) * 0.85), matter: M.fin, across, out, flex: (_u, v) => loose * v * v, extra: rays,
@@ -120,15 +123,15 @@ export const goldfish = /*#__PURE__*/ beast({
     const rootOnly = (): Hold => [[s.of('root'), 1]];
     for (const k of [1, -1]) {
       // a double tail: on each side a long upper lobe and a fuller lower one
-      veil((u) => [k * 0.012, lerp(0.045, 0.11, u), -0.545], (u) => [k * lerp(0.34, 0.14, u), lerp(-0.05, 0.85, u), -1], (u) => 0.62 + 0.46 * Math.pow(Math.sin(u * Math.PI * 0.8 + 0.25), 1.4), [k * 0.1, -0.26, -0.1], end, 0.8, 0.62, 34, 22);
-      veil((u) => [k * 0.012, lerp(-0.025, 0.05, u), -0.545], (u) => [k * lerp(0.2, 0.38, u), lerp(-0.95, -0.06, u), -0.95], (u) => 0.62 + 0.42 * Math.pow(Math.sin((1 - u) * Math.PI * 0.8 + 0.25), 1.3), [k * 0.08, -0.24, -0.1], end, 0.85, 0.62, 34, 22);
+      veil((u) => [k * 0.012, lerp(0.045, 0.11, u), -0.545], (u) => [k * lerp(0.34, 0.14, u), lerp(-0.05, 0.85, u), -1], (u) => 1.02 + 0.62 * Math.pow(Math.sin(u * Math.PI * 0.8 + 0.25), 1.4), [k * 0.14, -0.3, -0.1], end, 0.95, 0.8, 60, 30);
+      veil((u) => [k * 0.012, lerp(-0.025, 0.05, u), -0.545], (u) => [k * lerp(0.2, 0.38, u), lerp(-0.95, -0.06, u), -0.95], (u) => 1.05 + 0.66 * Math.pow(Math.sin((1 - u) * Math.PI * 0.8 + 0.25), 1.3), [k * 0.12, -0.26, -0.1], end, 1, 0.8, 60, 30);
       // pectoral, pelvic and anal fins in pairs
-      veil((u) => [k * (0.205 - u * 0.012), -0.17 - u * 0.045, 0.335 - u * 0.05], (u) => [k * 0.8, lerp(-0.1, -1.0, u), -0.75], (u) => 0.22 + 0.13 * Math.sin(u * 2.6 + 0.3), [k * 0.03, -0.12, -0.25], rootOnly, 0.5, 0.3, 16, 12);
-      veil((u) => [k * (0.09 + u * 0.01), -0.365 + u * 0.012, 0.13 - u * 0.09], (u) => [k * 0.35, -1, lerp(-0.25, -1.0, u)], (u) => 0.27 + 0.13 * Math.sin(u * 2.4 + 0.4), [0, -0.05, -0.3], rootOnly, 0.5, 0.32, 16, 12);
-      veil((u) => [k * 0.03, lerp(-0.26, -0.13, u), lerp(-0.2, -0.38, u)], (u) => [k * 0.16, -1, lerp(-0.5, -1.1, u)], (u) => 0.27 + 0.1 * Math.sin(u * 2.2 + 0.4), [0, -0.05, -0.3], () => holdZ(-0.25), 0.5, 0.28, 14, 12);
+      veil((u) => [k * (0.205 - u * 0.012), -0.17 - u * 0.045, 0.335 - u * 0.05], (u) => [k * 0.8, lerp(-0.1, -1.0, u), -0.75], (u) => 0.36 + 0.2 * Math.sin(u * 2.6 + 0.3), [k * 0.04, -0.14, -0.3], rootOnly, 0.7, 0.4, 28, 18);
+      veil((u) => [k * (0.09 + u * 0.01), -0.365 + u * 0.012, 0.13 - u * 0.09], (u) => [k * 0.35, -1, lerp(-0.25, -1.0, u)], (u) => 0.42 + 0.22 * Math.sin(u * 2.4 + 0.4), [0, -0.06, -0.36], rootOnly, 0.75, 0.42, 28, 18);
+      veil((u) => [k * 0.03, lerp(-0.26, -0.13, u), lerp(-0.2, -0.38, u)], (u) => [k * 0.16, -1, lerp(-0.5, -1.1, u)], (u) => 0.44 + 0.18 * Math.sin(u * 2.2 + 0.4), [0, -0.06, -0.36], () => holdZ(-0.25), 0.75, 0.38, 26, 18);
     }
     // the sail on its back: a stiff first ray, then lower and softer
-    veil((u) => { const z = lerp(0.27, -0.27, u); return [0, top((0.785 - z) / 1.345) - 0.015, z]; }, (u) => [0, 1, lerp(-0.45, -1.15, u)], (u) => lerp(0.46, 0.2, Math.pow(u, 0.75)) * smooth(-0.12, 0.05, u), [0, -0.03, -0.25], rootOnly, 0.35, 0.72, 40, 14);
+    veil((u) => { const z = lerp(0.27, -0.27, u); return [0, top((0.785 - z) / 1.345) - 0.015, z]; }, (u) => [0, 1, lerp(-0.45, -1.15, u)], (u) => lerp(0.62, 0.34, Math.pow(u, 0.75)) * smooth(-0.12, 0.05, u), [0, -0.04, -0.32], rootOnly, 0.55, 0.8, 50, 20);
   },
   pose(p, m) {
     const dash = m.act;
@@ -138,6 +141,7 @@ export const goldfish = /*#__PURE__*/ beast({
     p.turn('head', m.y * -7, m.x * 14 + Math.sin(w + 1) * 2.5, 0);
     p.chain('tail', TAIL, (t, i) => [0, Math.sin(w - i * 0.72) * lerp(3.5, 11, t) * (1 + dash * 0.7) - m.vx * 5, 0]);
     p.turn('jaw', 10 + 10 * Math.sin(m.t * 2.2) + dash * 14, 0, 0);
+    gazeOf(p, m, FISH_SEE, 0.12, 0);
   },
   effects(d, p, m, c) {
     const blow = (n: number, v: number) => { for (let i = 0; i < n; i++) d.add('bubble', { at: jitter(p.where('jaw', [0, -0.05, 0.86]), 0.03), v: [any(v), any(0.1, 0.3), any(v)], size: any(0.012, 0.045), color: c.bubble, strength: 0.9, life: 3.4, rise: 0.75, drag: 1.3, wild: 0.35 }); };
@@ -150,6 +154,8 @@ export const goldfish = /*#__PURE__*/ beast({
 /* ── Cobra ── */
 
 const COIL = 26;
+const SNAKE_EYE: Vec = [0.066, 1.505, 0.41];
+const SNAKE_SEE: Vec = [0.78, 0.08, 0.66];
 /** Seams between the plates on top of a cobra's head: across from the middle, and along from neck to nose. */
 const SEAMS: [number, number][][] = [
   [[0, 0.262], [0, 0.372]], [[0, 0.262], [0.03, 0.252], [0.066, 0.285]], [[0.066, 0.285], [0.064, 0.36], [0.026, 0.388], [0, 0.372]],
@@ -161,13 +167,13 @@ const SEAMS: [number, number][][] = [
 const LIPS = [0.262, 0.298, 0.332, 0.364, 0.395, 0.425, 0.455, 0.486, 0.516];
 export const snake = /*#__PURE__*/ beast({
   id: 'snake', name: 'Snake', about: 'A cobra on its coils. The hood opens, the tongue tastes the air and the head never loses you.', act: 'Strike', lasts: 1.1,
-  view: { at: [0, 0.76, 0.05], far: 4.4, turn: 20, tip: 8 },
+  view: { at: [0, 0.8, 0.05], far: 4.2, turn: 18, tip: 8 }, wind: [0.5, 0, -0.3],
   feet: [['base', 1.0], ['coil4', 0.55]],
   pebble: 48,
   coats: [
-    { name: 'Spectacled', colors: { back: '#6e4a2e', band: '#c9a878', belly: '#dcc79a', dark: '#1a110c', hood: '#8f6440', eye: '#5a3a1c', tongue: '#2a1418', dust: '#ffe6b8' }, scene: { high: '#8a8a72', low: '#2e2a20', glow: '#8f7a48', key: '#fff2dc', rim: '#ffe2b4', floor: 0, bright: 1.05, ground: { kind: 'rock', color: '#7a6a56' }, lights: 0.45 } },
-    { name: 'Forest', colors: { back: '#17181a', band: '#6a5a34', belly: '#d9c06a', dark: '#08090a', hood: '#1f2022', eye: '#3a2a18', tongue: '#1a1214', dust: '#d8ffc0' }, scene: { high: '#5f7a58', low: '#16201a', glow: '#5a7a3a', key: '#fff6e0', rim: '#dcffd0', floor: 0, bright: 1.15, ground: { kind: 'earth', color: '#4e4a36' }, lights: 0.6 } },
-    { name: 'Albino', colors: { back: '#ecd2a6', band: '#e0a860', belly: '#fdf4e0', dark: '#c98f58', hood: '#eccf9e', eye: '#c03a3a', tongue: '#d87a80', dust: '#fff0d0' }, scene: { high: '#7f8494', low: '#23252e', glow: '#6f6a80', key: '#fff4e6', rim: '#d8e0ff', floor: 0, bright: 0.92, ground: { kind: 'rock', color: '#6a6a72' }, lights: 0.35 } },
+    { name: 'Spectacled', colors: { back: '#7a3c18', band: '#d8b060', belly: '#f6e2b0', dark: '#1e0f08', hood: '#b87c38', eye: '#c4c81c', tongue: '#f0607a', dust: '#ffe6b8', leaf: '#d08a2c' }, scene: { high: '#8a8a72', low: '#2e2a20', glow: '#8f7a48', key: '#fff2dc', rim: '#ffe2b4', floor: 0, bright: 1.05, ground: { kind: 'rock', color: '#7a6a56' }, lights: 0.45 } },
+    { name: 'Forest', colors: { back: '#14502c', band: '#8cc83c', belly: '#f4f0a0', dark: '#06180e', hood: '#2c8a40', eye: '#ffb01c', tongue: '#f05a7a', dust: '#d8ffc0', leaf: '#8cc83c' }, scene: { high: '#5f7a58', low: '#16201a', glow: '#5a7a3a', key: '#fff6e0', rim: '#dcffd0', floor: 0, bright: 1.15, ground: { kind: 'earth', color: '#4e4a36' }, lights: 0.6 } },
+    { name: 'Albino', colors: { back: '#f0a848', band: '#fbe4bc', belly: '#fdf4e0', dark: '#c98f58', hood: '#eccf9e', eye: '#e8303c', tongue: '#e87a88', dust: '#fff0d0', leaf: '#f0b0a0' }, scene: { high: '#7f8494', low: '#23252e', glow: '#6f6a80', key: '#fff4e6', rim: '#d8e0ff', floor: 0, bright: 0.92, ground: { kind: 'rock', color: '#6a6a72' }, lights: 0.35 } },
   ],
   *build(mesh, s, c) {
     s.add('base', [0, 0, 0]);
@@ -210,10 +216,16 @@ export const snake = /*#__PURE__*/ beast({
         const open = spread(t);
         const chance = mottle(t * 190, a * 9, 1);
         // brown with pale bars that break up, darker down the spine
-        let k = blend(back, dark, 0.35 * smooth(0.25, 0, up) + 0.3 * smooth(0.55, 0.8, mottle(t * 60, a * 4, 7)));
-        const bar = Math.abs(((t * 34) % 1) - 0.5) * 2;
-        k = blend(k, band, smooth(0.24, 0.05, bar + (chance - 0.5) * 0.55) * 0.75);
-        k = blend(k, band, smooth(0.72, 0.86, chance) * 0.4);
+        // saddles with a black hem over a pale coat, and a smaller row of spots between them on the flanks
+        const bar = Math.abs(((t * 30) % 1) - 0.5) * 2;
+        const wave = (mottle(t * 120, a * 6, 7) - 0.5) * 0.16;
+        const saddle = bar + up * 0.62 + wave;
+        const spotted = (1 - bar) * 1.05 + Math.abs(up - 0.56) * 2.3 + wave;
+        let k = blend(band, back, 0.24 * chance + 0.1);
+        for (const at of [saddle, spotted + 0.24]) {
+          k = blend(k, dark, smooth(0.74, 0.68, at));
+          k = blend(k, blend(back, band, 0.3 * smooth(0.3, 0.05, at) + 0.12 * chance), smooth(0.62, 0.56, at));
+        }
         k = blend(k, blend(hood, band, chance * 0.45), open * 0.85);
         // the spectacles on the back of the hood: two rings joined below
         const q = (t - 0.9655) * 12;
@@ -245,9 +257,10 @@ export const snake = /*#__PURE__*/ beast({
     for (const k of [1, -1]) {
       h.ball('head', [k * 0.055, 1.462, 0.335], [0.046, 0.036, 0.09], { rot: [0, k * -6, 0] });
       h.limb('head', [k * 0.05, 1.455, 0.36], [k * 0.034, 1.459, 0.535], 0.027, 0.02, { k: 0.02 });
-      h.limb('head', [k * 0.05, 1.515, 0.385], [k * 0.046, 1.511, 0.45], 0.015, 0.012, { k: 0.02 });
+      h.limb('head', [k * 0.066, 1.531, 0.372], [k * 0.05, 1.525, 0.452], 0.0145, 0.012, { k: 0.02 });
+      h.ball('head', [k * 0.06, 1.505, 0.40], [0.036, 0.034, 0.044], { k: 0.026 });
       h.ball('head', [k * 0.034, 1.485, 0.55], [0.0085, 0.0075, 0.0085], { cut: true, k: 0.005, color: '#0c0706' });
-      h.ball('head', [k * 0.077, 1.497, 0.418], 0.0225, { cut: true, k: 0.007, color: c.dark });
+      h.ball('head', [k * 0.092, 1.509, 0.437], 0.034, { cut: true, k: 0.007, color: c.dark });
     }
     h.ball('head', [0, 1.434, 0.415], [0.044, 0.014, 0.1], { cut: true, k: 0.01, color: '#a8606a' });
     const crease = (x: number, z: number, n1: number, yy: number) => {
@@ -273,6 +286,7 @@ export const snake = /*#__PURE__*/ beast({
       q.at = add(q.at, q.n, -0.0028 * seam + 0.0006 * smooth(0.004, 0.014, d));
       q.extra = 0.42;
     });
+    yield* eyes(mesh, s, { at: SNAKE_EYE, r: 0.033, see: SNAKE_SEE, color: c.eye, slit: 1, zoom: 0.6, lid: blend(rgb(c.hood), rgb(c.back), 0.5), line: c.dark, open: [0.98, 0.84], slant: 14, liner: 0.14 });
     const j = new Clay(s);
     j.base = { color: c.belly, k: 0.03, matter: M.skin, fur: 0 };
     j.ball('jaw', [0, 1.438, 0.35], [0.076, 0.026, 0.1]);
@@ -287,7 +301,6 @@ export const snake = /*#__PURE__*/ beast({
       q.extra = 0.45;
     });
     for (const k of [1, -1]) {
-      eyeball(mesh, s.of('head'), [k * 0.0705, 1.4975, 0.4185], 0.0212, [k * 0.88, 0.1, 0.46], c.eye, 0, 0.6);
       const [root, mid, tip]: Vec[] = [[k * 0.024, 1.455, 0.515], [k * 0.0245, 1.436, 0.524], [k * 0.024, 1.414, 0.512]];
       spike(mesh, s.of('head'), [root, mid, tip], 0.0062, '#f4ead0', '#ffffff');
       tube(mesh, { line: curve([[0, 1.447, 0.49], [0, 1.447, 0.57], [k * 0.006, 1.45, 0.62], [k * 0.032, 1.462, 0.68]], 18), wide: (t) => 0.0058 * (1 - t * 0.8), hold: () => [[s.of('tongue'), 1]], color: () => rgb(c.tongue), matter: M.skin, sides: 6, extra: () => 1 });
@@ -302,8 +315,9 @@ export const snake = /*#__PURE__*/ beast({
       const t = (i - 8) / (COIL - 9);
       p.turn(`coil${i}`, (Math.sin(w * 0.9 - t * 2.2) * 1.2 - m.y * 1.1 + strike * lerp(10, -6.5, t)) - m.act * (1 - strike) * 0.6, m.x * 1.4 + Math.sin(w - t * 3) * 0.7, Math.sin(w - t * 2.6) * 1.5 - m.x * 0.9);
     }
-    p.scale('head', 1.42);
-    p.turn('head', -m.y * 26 - strike * 30 - 2, m.x * 26, -m.x * 5);
+    p.scale('head', 1.72);
+    p.turn('head', -m.y * 26 - strike * 30 + 5, m.x * 26 + 10, -m.x * 5 + Math.sin(m.t * 0.5) * 3);
+    gazeOf(p, m, SNAKE_SEE, 0.24 - strike * 0.1, 0.4 + strike * 0.6);
     p.turn('jaw', 2 + strike * 46 + m.act * 6, 0, 0);
     const flick = (m.t % 3.2) < 0.75 ? Math.sin(((m.t % 3.2) / 0.75) * Math.PI) : 0;
     p.scale('tongue', Math.max(0.001, flick * (1 - strike)));
@@ -311,6 +325,8 @@ export const snake = /*#__PURE__*/ beast({
   },
   effects(d, p, m, c) {
     d.every('flies', 7, m.dt, () => d.add('spark', { at: [any(1.5), any(0.1, 1.8), any(1.2)], v: [any(0.08), any(0.08), any(0.08)], size: any(0.008, 0.018), color: c.dust, strength: 0.9, life: 4, wild: 0.5, drag: 0.8 }));
+    // leaves tumble past on the wind
+    d.every('leaves', 2.4, m.dt, () => d.add('petal', { at: [-1.8, any(0.1, 1.9), any(1)], v: [any(0.6, 1.1), any(0.15), any(-0.3, 0.1)], size: any(0.02, 0.045), color: c.leaf, life: 4.5, rise: -0.08, drag: 0.05, wild: 0.8, spin: 3 }));
     d.every('mist', 5, m.dt, () => d.add('mist', { at: [any(1.5), any(0.02, 0.14), any(1.2)], v: [any(0.07), 0.01, any(0.05)], size: any(0.25, 0.5), grow: 1.5, color: blend(rgb(c.dust), [0.2, 0.25, 0.25], 0.8), strength: 0.055, life: 5, wild: 0.03 }));
     if (m.since > 0.12 && m.since < 0.32 && m.dt) for (let i = 0; i < 5; i++) {
       const w = p.way('head', [any(0.3), any(0.3) - 0.5, 1]);
@@ -325,15 +341,17 @@ const SPINE = 9;
 const DTAIL = 10;
 /** Head of the dragon: everything on it is measured from here. */
 const CROWN: Vec = [0, 1.99, 0.68];
+const DRAGON_EYE: Vec = [0.071, 2.04, 0.79];
+const DRAGON_SEE: Vec = [0.76, 0.06, 0.68];
 export const dragon = /*#__PURE__*/ beast({
-  id: 'dragon', name: 'Dragon', about: 'Four thousand scales, each a shape of its own, wings with veins in them, and a throat that lights up before it breathes.', act: 'Breathe fire', lasts: 2.3,
-  view: { at: [0, 1.04, -0.05], far: 6.7, turn: 36, tip: 5 },
+  id: 'dragon', name: 'Dragon', about: 'Four thousand scales, each a shape of its own, a loose golden mane, and a throat that lights up before it breathes.', act: 'Breathe fire', lasts: 2.3,
+  view: { at: [0, 1.12, 0], far: 6.2, turn: 34, tip: 5 }, wind: [0.42, 0.04, -0.42],
   feet: [['pawFL', 0.26], ['pawFR', 0.26], ['pawBL', 0.34], ['pawBR', 0.34], ['root', 0.62], ['drag5', 0.3], ['drag8', 0.2]],
   pebble: 62,
   coats: [
-    { name: 'Crimson', colors: { back: '#3a1512', side: '#84291f', belly: '#c09a6c', web: '#74291c', arm: '#3c1613', horn: '#8a7a62', tip: '#1c1512', eye: '#e8a020', fire: '#ff7418', spark: '#ffbf5a' }, scene: { high: '#6a6470', low: '#221c1e', glow: '#8a5238', key: '#fff0de', rim: '#ffb884', floor: 0, bright: 1.12, ground: { kind: 'rock', color: '#5f5650' }, lights: 0.3 } },
-    { name: 'Jade', colors: { back: '#1c2f24', side: '#3f6a4a', belly: '#c4bc8a', web: '#4a6a48', arm: '#1a2a20', horn: '#a89a7a', tip: '#241c14', eye: '#e8a63a', fire: '#5dff7a', spark: '#c8ffb0' }, scene: { high: '#6f8478', low: '#1e2822', glow: '#6a8050', key: '#fff8e8', rim: '#d8ffdc', floor: 0, bright: 1.1, ground: { kind: 'earth', color: '#5a5640' }, lights: 0.5 } },
-    { name: 'Storm', colors: { back: '#1c222c', side: '#4a5870', belly: '#a8b0ba', web: '#4a566e', arm: '#171c26', horn: '#9aa2ac', tip: '#1a1e28', eye: '#7ad4e8', fire: '#49a8ff', spark: '#b8e4ff' }, scene: { high: '#7c8aa0', low: '#1c222e', glow: '#5a708c', key: '#f2f6ff', rim: '#c0dcff', floor: 0, bright: 1.05, ground: { kind: 'snow', color: '#9aa8ba' }, lights: 0.25 } },
+    { name: 'Crimson', colors: { back: '#5c100c', side: '#c42818', belly: '#f2c47c', web: '#e0481a', arm: '#6a140e', horn: '#e0cca0', tip: '#2a1410', mane: '#ffa42a', eye: '#ffb414', fire: '#ff7418', spark: '#ffbf5a' }, scene: { high: '#6a6470', low: '#221c1e', glow: '#8a5238', key: '#fff0de', rim: '#ffb884', floor: 0, bright: 1.12, ground: { kind: 'rock', color: '#5f5650' }, lights: 0.3 } },
+    { name: 'Jade', colors: { back: '#0c4a34', side: '#1f9a62', belly: '#f0e6a0', web: '#3cb87a', arm: '#0c4030', horn: '#e8d8a4', tip: '#241c14', mane: '#fff0b0', eye: '#ffc02a', fire: '#5dff7a', spark: '#c8ffb0' }, scene: { high: '#6f8478', low: '#1e2822', glow: '#6a8050', key: '#fff8e8', rim: '#d8ffdc', floor: 0, bright: 1.1, ground: { kind: 'earth', color: '#5a5640' }, lights: 0.5 } },
+    { name: 'Storm', colors: { back: '#16264e', side: '#3a68b4', belly: '#d4e2f0', web: '#4a7ed0', arm: '#142248', horn: '#d0dae6', tip: '#1a1e28', mane: '#eaf6ff', eye: '#5ae4ff', fire: '#49a8ff', spark: '#b8e4ff' }, scene: { high: '#7c8aa0', low: '#1c222e', glow: '#5a708c', key: '#f2f6ff', rim: '#c0dcff', floor: 0, bright: 1.05, ground: { kind: 'snow', color: '#9aa8ba' }, lights: 0.25 } },
   ],
   *build(mesh, s, c) {
     const [back, side, belly, web, arm, horn, tipTone] = [c.back, c.side, c.belly, c.web, c.arm, c.horn, c.tip].map(rgb);
@@ -502,14 +520,15 @@ export const dragon = /*#__PURE__*/ beast({
     for (const k of [1, -1]) {
       const f = (x: number, y: number, z: number) => e(k * x, y, z);
       // brow, cheekbone, jaw muscle, the ridge along the snout, nostril and lip
-      h.limb('head', f(0.05, 0.1, -0.02), f(0.088, 0.072, 0.155), 0.03, 0.017, { k: 0.022 });
+      h.limb('head', f(0.06, 0.118, -0.01), f(0.076, 0.088, 0.16), 0.03, 0.017, { k: 0.022 });
+      h.ball('head', f(0.066, 0.045, 0.09), [0.045, 0.048, 0.06], { k: 0.03 });
       h.ball('head', f(0.082, -0.006, 0.055), [0.036, 0.036, 0.1], { rot: [0, k * 14, 0], k: 0.03 });
       h.ball('head', f(0.082, -0.045, -0.03), [0.052, 0.066, 0.085]);
       h.limb('head', f(0.052, 0.052, 0.17), f(0.036, 0.034, 0.345), 0.0135, 0.0135, { k: 0.022 });
       h.ball('head', f(0.034, 0.024, 0.382), [0.027, 0.023, 0.036], { k: 0.02 });
       h.ball('head', f(0.047, 0.03, 0.398), [0.013, 0.0095, 0.018], { cut: true, k: 0.008, color: '#0c0505', rot: [0, k * 30, 0] });
       h.limb('head', f(0.074, -0.034, 0.06), f(0.047, -0.036, 0.36), 0.024, 0.02, { k: 0.02 });
-      h.ball('head', f(0.1, 0.034, 0.112), [0.03, 0.026, 0.036], { cut: true, k: 0.016, color: c.back });
+      h.ball('head', f(0.105, 0.05, 0.145), 0.043, { cut: true, k: 0.012, color: c.back });
     }
     h.ball('head', e(0, -0.066, 0.2), [0.05, 0.024, 0.19], { cut: true, k: 0.01, color: '#4a1218' });
     const skull = yield* h.skin(mesh, 0.0092, (q) => {
@@ -538,9 +557,9 @@ export const dragon = /*#__PURE__*/ beast({
       const tone = times(blend(blend(side, back, clamp(q.n[1] * 0.6 + mottle(q.at[0] * 22, q.at[1] * 22, q.at[2] * 22) * 0.6)), belly, q.n[1] < -0.3 ? 0.7 : 0.08), lerp(0.85, 1.2, rand()));
       scute(mesh, q.at, along([q.at[0] * 1.2, q.n[1] > 0 ? 0.12 : -0.05, -1], q.n), q.n, { len: l, wide: l * 0.8, high: gap * 0.3, lift: gap * 0.16, color: tone, tip: blend(tone, horn, 0.2), hold: q.hold });
     });
-    const eyeSpot = (p: Vec) => Math.hypot(Math.abs(p[0]) - 0.095, p[1] - CROWN[1] - 0.036, p[2] - CROWN[2] - 0.112);
+    const eyeSpot = (p: Vec) => Math.hypot(Math.abs(p[0]) - 0.095, p[1] - CROWN[1] - 0.05, p[2] - CROWN[2] - 0.13);
     const noseSpot = (p: Vec) => Math.hypot(Math.abs(p[0]) - 0.045, p[1] - CROWN[1] - 0.03, p[2] - CROWN[2] - 0.4);
-    const open = (q: Corner) => eyeSpot(q.at) > 0.04 && noseSpot(q.at) > 0.02 && q.extra !== 0.8 && q.extra !== 0.85;
+    const open = (q: Corner) => eyeSpot(q.at) > 0.05 && noseSpot(q.at) > 0.02 && q.extra !== 0.8 && q.extra !== 0.85;
     yield* face(skull, 0.021, 'skull', (q) => open(q) && q.at[1] > CROWN[1] + 0.045 && q.n[1] > 0.1);
     yield* face(skull, 0.0145, 'cheek', (q) => open(q) && q.at[1] <= CROWN[1] + 0.047 && q.at[1] > CROWN[1] - 0.05 && q.n[1] > -0.5);
     yield* face(chin, 0.017, 'chin', (q) => open(q) && q.n[1] < 0.35 && q.at[2] < CROWN[2] + 0.37);
@@ -555,21 +574,13 @@ export const dragon = /*#__PURE__*/ beast({
         scute(mesh, at, [k * -0.1, -1, -0.15], [k, 0.12, 0.12 + t * 0.35], { len: 0.044, wide: 0.034, high: 0.011, lift: 0.002, color: tone, hold: [[joint, 1]] });
         scute(mesh, f(lerp(0.09, 0.05, t), -0.086, lerp(0.03, 0.365, t)), [k * 0.05, 1, -0.2], [k, -0.12, 0.1 + t * 0.35], { len: 0.034, wide: 0.031, high: 0.009, lift: 0.001, color: times(blend(belly, side, 0.35), 0.95), hold: [[s.of('jaw'), 1]] });
       }
-      // an eye under a heavy lid, in a ring of small beads
-      const eye = f(0.0835, 0.036, 0.112);
-      const see = unit([k * 0.86, 0.06, 0.52]);
-      eyeball(mesh, joint, eye, 0.0265, see, c.eye, 1, 0.72);
-      const L = new Clay(s);
-      L.base = { color: blend(back, side, 0.35), k: 0.008, matter: M.hide, fur: 0 };
-      L.ball('head', eye, 0.0305);
-      L.ball('head', add(eye, see, -0.012), [0.034, 0.032, 0.036], { k: 0.012 });
-      L.limb('head', add(eye, [k * -0.012, 0.022, 0.03]), add(eye, [k * 0.018, 0.026, -0.024]), 0.0105, 0.0105, { k: 0.012 });
-      L.ball('head', add(eye, see, 0.028), [0.025, 0.0142, 0.0235], { cut: true, k: 0.004, rot: [0, k * 58, 0], color: '#120806' });
-      yield* L.skin(mesh, 0.0042, (q) => { q.extra = 0.35; });
-      for (let i = 0; i < 13; i++) {
-        const a = (i / 13) * 6.283;
-        const ring = add(add(eye, unit([-see[2] * k, 0, see[0] * k]), Math.cos(a) * 0.037), [0, 1, 0], Math.sin(a) * 0.03);
-        scute(mesh, add(ring, see, 0.004), [Math.cos(a) * -see[2], Math.sin(a), Math.cos(a) * see[0] * k], see, { len: 0.017, wide: 0.0155, high: 0.0065, lift: 0.001, color: blend(back, side, 0.4), hold: [[joint, 1]] });
+      // a ring of small beads round the eye
+      const eye = f(DRAGON_EYE[0], DRAGON_EYE[1] - CROWN[1], DRAGON_EYE[2] - CROWN[2]);
+      const see = unit([k * DRAGON_SEE[0], DRAGON_SEE[1], DRAGON_SEE[2]]);
+      for (let i = 0; i < 17; i++) {
+        const a = (i / 17) * 6.283;
+        const ring = add(add(eye, unit([-see[2] * k, 0, see[0] * k]), Math.cos(a) * 0.0475), [0, 1, 0], Math.sin(a) * 0.043);
+        scute(mesh, add(ring, see, 0.004), [Math.cos(a) * -see[2], Math.sin(a), Math.cos(a) * see[0] * k], see, { len: 0.019, wide: 0.0175, high: 0.0075, lift: 0.001, color: blend(back, side, 0.5), hold: [[joint, 1]] });
       }
       // horns with growth rings, then the smaller ones behind the cheek and under the jaw
       const ringed = (line: Vec[], r: number, name = 'head') => tube(mesh, { line: curve(line, 46), wide: (t) => r * Math.pow(1 - t, 0.62) * (1 + 0.05 * Math.sin(t * 95) * (1 - t)) + 0.0008, hold: () => [[s.of(name), 1]], color: (t) => times(blend(blend(horn, back, 0.35 * smooth(0.25, 0, t)), tipTone, smooth(0.35, 1, t)), 0.9 + 0.12 * Math.sin(t * 95)), matter: M.horn, sides: 14 });
@@ -588,6 +599,39 @@ export const dragon = /*#__PURE__*/ beast({
         spike(mesh, joint, [f(x, -0.044, z), f(x, -0.05 - l * 0.55, z + 0.004), f(x * 0.96, -0.05 - l, z - 0.004)], l * 0.2 + 0.0015, '#cfc09c', '#f6eeda');
         if (i < 8) spike(mesh, s.of('jaw'), [f(x * 0.86, -0.078, z + 0.012), f(x * 0.87, -0.072 + l * 0.5, z + 0.016), f(x * 0.85, -0.07 + l * 0.86, z + 0.01)], l * 0.18 + 0.0015, '#cfc09c', '#f6eeda');
       }
+    }
+    yield* eyes(mesh, s, { at: DRAGON_EYE, r: 0.037, see: DRAGON_SEE, color: c.eye, slit: 1, zoom: 0.6, lid: blend(back, side, 0.5), line: '#120605', open: [0.98, 0.82], slant: 15, liner: 0.15 });
+    // A mane from the crown to the shoulders, a beard, and a plume at the end of the tail: all of it loose in the wind.
+    const mane = rgb(c.mane);
+    const strand = (at: Vec, dir: Vec, face: Vec, len: number, wide: number, hold: Hold, i: number) => {
+      const r = mottle(i * 3.7 + 0.5, 4.5);
+      card(mesh, { at, dir, face, len: len * lerp(0.7, 1.25, r), wide: wide * lerp(0.7, 1.2, mottle(i * 1.9, 8.5)), curl: lerp(-0.7, 0.3, r), sweep: (mottle(i * 2.3, 2.5) - 0.5) * 1.6, drop: [0, -0.7, -0.35], color: [times(blend(mane, side, 0.55), 0.6), times(mane, lerp(0.85, 1.12, r))], matter: M.lock, hold, flex: 0.46, segments: 8, extra: (i * 0.61803) % 1, arch: 0.3 });
+    };
+    for (let i = 0; i < 900; i++) {
+      if (i % 90 === 89) yield;
+      const t = 0.12 + 0.86 * ((i * 0.61803) % 1);
+      const p = t * 33;
+      const q = Math.min(32, Math.floor(p));
+      const d = unit(add(front[q], front[q + 1], -1));
+      const up = times(along([0, -1, 0.9], d), -1);
+      const across: Vec = [1, 0, 0];
+      const turn = (mottle(i * 5.3 + 0.5, 1.5) - 0.5) * 1.9;
+      const out = unit(add(times(up, Math.cos(turn)), across, Math.sin(turn)));
+      strand(add(blend(front[q], front[q + 1], p - q), out, at9(neckR, t) * 0.93), add(d, out, 0.55), out, ramp([[0, 0.2], [0.4, 0.34], [1, 0.36]], t), 0.03, share(s, 'spine', SPINE, t), i);
+    }
+    for (let i = 0; i < 150; i++) {
+      const a = (mottle(i * 4.1 + 0.5, 6.5) - 0.5) * 3.6;
+      const out: Vec = [Math.sin(a), Math.cos(a), 0];
+      strand(e(out[0] * 0.088, 0.012 + out[1] * 0.085, -0.05 - 0.08 * ((i * 0.618) % 1)), [out[0] * 0.8, out[1] * 0.7 + 0.1, -1], unit([out[0], out[1], 0.3]), 0.24, 0.024, [[s.of('head'), 1]], i + 900);
+    }
+    for (let i = 0; i < 60; i++) {
+      const [t, k] = [(i * 0.618) % 1, mottle(i * 3.3 + 0.5, 3.5) * 2 - 1];
+      strand(e(k * 0.034, -0.108, lerp(0.16, 0.36, t)), [k * 0.4, -1, -0.45], [k * 0.4, 0.1, 1], lerp(0.1, 0.18, t), 0.017, [[s.of('jaw'), 1]], i + 1100);
+    }
+    for (let i = 0; i < 110; i++) {
+      const a = i * 2.4;
+      const out = along([Math.cos(a), Math.sin(a), Math.sin(a * 1.7)], last);
+      strand(add(rear[63], last, -0.12 * ((i * 0.618) % 1)), add(last, out, 0.45), out, 0.26, 0.032, [[s.of(`drag${DTAIL - 1}`), 1]], i + 1200);
     }
     for (let i = 0; i < 3; i++) spike(mesh, s.of('head'), [e(0, 0.058 - i * 0.004, 0.27 + i * 0.045), e(0, 0.082 - i * 0.008, 0.262 + i * 0.045), e(0, 0.096 - i * 0.013, 0.24 + i * 0.045)], 0.013 - i * 0.002, blend(horn, back, 0.4), c.tip);
     card(mesh, { at: e(0, -0.072, 0.05), dir: [0, 0.02, 1], face: [0, 1, 0], len: 0.27, wide: 0.046, curl: 0.2, color: [rgb('#5a1420'), rgb('#b04a52')], matter: M.skin, hold: [[s.of('jaw'), 1]], segments: 8, extra: 0.9, arch: -0.3 });
@@ -633,7 +677,7 @@ export const dragon = /*#__PURE__*/ beast({
           return at(add(p, [0, 0, -1], Math.sin(u * Math.PI) * (v * 0.09 + fold)));
         },
         hold: (u, v) => [...ha(v).map(([q, w]): [number, number] => [q, w * (1 - u)]), ...hb(v).map(([q, w]): [number, number] => [q, w * u])],
-        color: (u, v) => times(blend(arm, web, smooth(0, 0.6, v) * lerp(0.35, 1, Math.sin(u * Math.PI))), 0.8 + 0.4 * mottle(u * 5, v * 6, seed)), matter: M.web, across: 26, out: 22, flex: (u, v) => Math.sin(u * Math.PI) * v * 0.18,
+        color: (u, v) => times(blend(arm, web, smooth(0, 0.6, v) * lerp(0.35, 1, Math.sin(u * Math.PI))), 0.8 + 0.4 * mottle(u * 5, v * 6, seed)), matter: M.web, across: 26, out: 22, flex: (u, v) => Math.sin(u * Math.PI) * v * 0.34,
       });
       const only = (name: string) => (): Hold => [[s.of(name + n), 1]];
       for (let i = 0; i < 3; i++) skin(finger[i], finger[i + 1], only(`finger${i}`), only(`finger${i + 1}`), 0.26, i * 3.3 + k);
@@ -647,8 +691,10 @@ export const dragon = /*#__PURE__*/ beast({
     const blow = m.since < 2.3 ? smooth(0.45, 0.62, m.since) * (1 - smooth(1.8, 2.2, m.since)) : 0;
     p.move('root', 0, Math.sin(w) * 0.008, 0);
     p.turn('root', -draw * 3 + blow * 3, m.x * 3, 0);
-    p.chain('spine', SPINE, (t, i) => (i < 2 ? [Math.sin(w) * 0.7, m.x * 1.5, 0] : [-m.y * 2.6 + Math.sin(w - t * 2) * 1.1 - draw * 5 + blow * lerp(5.5, 1, t), m.x * 6.2 + Math.sin(w * 0.6 - t) * 1, -m.x * 1.2]));
-    p.turn('head', -m.y * 17 + 8 + draw * 16 - blow * 12 + Math.sin(m.t * 31) * blow * 0.8, m.x * 17, -m.x * 5);
+    p.chain('spine', SPINE, (t, i) => (i < 2 ? [Math.sin(w) * 0.7, m.x * 1.5, 0] : [-m.y * 2.6 + Math.sin(w - t * 2) * 1.1 - draw * 5 + blow * lerp(5.5, 1, t), m.x * 6.2 + 2.6 + Math.sin(w * 0.6 - t) * 1, -m.x * 1.2]));
+    p.scale('head', 1.42);
+    p.turn('head', -m.y * 17 + 8 + draw * 16 - blow * 12 + Math.sin(m.t * 31) * blow * 0.8, m.x * 17 + 10, -m.x * 5);
+    gazeOf(p, m, DRAGON_SEE, 0.26 + blow * 0.12, 0.6 + blow * 0.4);
     p.turn('jaw', 3 + Math.sin(w) * 1.5 + blow * 30 + draw * 4, 0, 0);
     p.chain('drag', DTAIL, (t, i) => [0, i < 2 ? 0 : Math.sin(m.t * 0.9 - i * 0.55) * 4.2 * t, i > 7 ? Math.sin(m.t * 1.4) * 6 : 0]);
     const beat = Math.sin(m.t * 1.3) * (1 + m.act * 0.8);

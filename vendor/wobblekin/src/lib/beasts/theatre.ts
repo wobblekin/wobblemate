@@ -78,6 +78,7 @@ function inverse(m: M4): M4 {
 const LEVELS = [0.55, 0.7, 0.85, 1, 1.2];
 const SHADES = 1536;
 const STILL = 40;
+const WIND: Vec = [0.3, 0.03, -0.45];
 interface Program { use: WebGLProgram; at: (name: string) => WebGLUniformLocation | null }
 interface Loaded { beast: Beast; coat: number; vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number; solid: number; pose: Pose; reach: number; middle: Vec; around: number; /** The joints a moment ago. */ then: Float32Array }
 
@@ -351,6 +352,7 @@ export function stage(canvas: HTMLCanvasElement, options: StageOptions = {}): St
       g.uniform1f(p.at('furry'), fur?.long ?? 0);
       g.uniform1f(p.at('stand'), fur?.stand ?? 0.4);
       g.uniform1f(p.at('tick'), nth);
+      three(p, 'wind', beast.wind ?? WIND);
       g.bindVertexArray(vao);
       // fur is drawn many times over, everything else once
       if (solid) g.drawElements(g.TRIANGLES, solid, g.UNSIGNED_INT, 0);
@@ -384,6 +386,7 @@ export function stage(canvas: HTMLCanvasElement, options: StageOptions = {}): St
     g.uniformMatrix4fv(skin.at('seenThen'), false, before.lens);
     g.uniform1f(skin.at('then'), before.time);
     three(skin, 'eyeAt', eye);
+    three(skin, 'glint', kd);
     g.uniform1f(skin.at('heat'), beast.heat ?? 0);
     g.uniform1f(skin.at('gloss'), beast.gloss ?? 0);
     g.uniform1f(skin.at('pebble'), beast.pebble ?? 34);
