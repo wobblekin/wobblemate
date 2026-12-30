@@ -1,0 +1,27 @@
+{
+  "name": "wobblemate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A live 3D creature that follows your mouse over the whole desktop. Windows, macOS and Linux.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --port 1421 --strictPort",
+    "build": "tsc && vite build",
+    "test": "node --test 'test/*.test.ts'",
+    "app": "tauri dev",
+    "bundle": "tauri build",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "wobblekin": "file:vendor/wobblekin"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

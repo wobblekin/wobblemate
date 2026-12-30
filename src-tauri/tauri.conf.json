@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Wobblemate",
+  "version": "../package.json",
+  "identifier": "me.hritikkumar.wobblemate",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1421",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      { "label": "home", "title": "Wobblemate", "url": "index.html", "width": 1120, "height": 760, "minWidth": 720, "minHeight": 560, "center": true, "backgroundColor": "#fafafa" }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["appimage", "nsis", "app", "dmg"],
+    "createUpdaterArtifacts": true,
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Entertainment",
+    "shortDescription": "A live 3D creature that follows your mouse",
+    "macOS": { "minimumSystemVersion": "11.0", "signingIdentity": "-" },
+    "windows": { "nsis": { "installMode": "currentUser" } }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE3MTFEOTBERTlCQUNGMEEKUldRS3o3cnBEZGtSRjRRRlAzZkFENTI3OHpKWWR6NllLQjN2aldXYncrY3U5L3dZQ3dUSGlNU2EK",
+      "endpoints": ["https://github.com/wobblekin/wobblemate/releases/latest/download/latest.json"],
+      "windows": { "installMode": "quiet" }
+    }
+  }
+}
