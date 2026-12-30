@@ -1,0 +1,7 @@
+{
+  "uuid": "pointer@wobblemate",
+  "name": "Wobblemate pointer",
+  "description": "Tells Wobblemate where the mouse pointer is, so that your creature can follow it.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "url": "https://wobblekin.hritikkumar.me"
+}

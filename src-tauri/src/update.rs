@@ -3,11 +3,13 @@
 
 use serde::Serialize;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::UpdaterExt;
 
 const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
+/// This soon after the start nobody has begun to do anything yet.
+const START: Duration = Duration::from_secs(15);
 
 #[derive(Clone, Default, Serialize)]
 #[serde(tag = "is", content = "what", rename_all = "lowercase")]
@@ -100,7 +102,7 @@ async fn install(app: &AppHandle) -> bool {
 
 pub fn keep_checking(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        let mut started = true;
+        let started = Instant::now();
         loop {
             check(&app).await;
             // right after the start it changes at once; later it waits until its window is closed
@@ -108,10 +110,9 @@ pub fn keep_checking(app: AppHandle) {
             while !left.is_zero() {
                 let seen = app.get_webview_window("home").is_some_and(|w| w.is_visible().unwrap_or(false));
                 let ready = app.state::<Update>().ready.lock().unwrap().is_some();
-                if ready && (started || !seen) && !tried(&app) {
+                if ready && (started.elapsed() < START || !seen) && !tried(&app) {
                     install(&app).await;
                 }
-                started = false;
                 let nap = Duration::from_secs(20).min(left);
                 tokio::time::sleep(nap).await;
                 left -= nap;
