@@ -36,11 +36,15 @@ function follower(c: Choice, around: Desk): Out {
   const box = bounds(art.marks.flatMap((k) => k.pts));
   const drop = ((box.y0 + box.y1) / 2 - art.size / 2) / art.size;
   const roam = new Roam(around, c.size, drop, { gait: 'walk', wings: gaitOf(art.pet), own: playsOf(art.pet) });
+  let there = [NaN, NaN];
   const figure = drive(newCanvas(), { art, look: c.look, colors: c.colors[id] ?? {}, follow: 0, drag: false, poke: false, room: ROOM, shadow: true }, (dt, still) => {
     if (still) return null;
     const s = roam.step(dt);
     const slow = s.doing === 'sleep' && s.asleep > 3;
-    ask({ to: s.to, slow }, (p) => roam.feel(p));
+    // the window only moves by whole pixels, and not at all while it stands
+    const to = s.to.map(Math.round) as [number, number];
+    const moves = to[0] !== there[0] || to[1] !== there[1];
+    if (ask({ ...(moves ? { to } : {}), slow }, (p) => roam.feel(p)) && moves) there = to;
     return {
       yaw: s.heading * 0.8, pitch: 0.16, twist: s.twist, dip: s.dip, lean: s.lean, lift: s.lift, tall: s.tall, wide: s.wide, shut: s.shut, mood: s.mood, asleep: s.asleep, dizzy: s.doing === 'dizzy',
       hit: s.hit < 1 && roam.known ? { x: s.from[0], y: s.from[1], t: s.hit, paw: !!art.limbs } : null, slow,

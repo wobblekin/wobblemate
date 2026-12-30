@@ -96,7 +96,7 @@ function paint(c: Choice) {
   for (const t of tiles) t.b.setAttribute('aria-pressed', String(t.c.key === now.key));
   $('ways').hidden = $('looks-part').hidden = $('plays-part').hidden = now.large;
   $('stays-only').hidden = !now.large;
-  $('ways').replaceChildren(...([['follows', 'Follows the mouse'], ['stays', 'Stays put']] as const).map(([way, label]) => button(label, () => keep({ way, out: true }), c.way === way)));
+  $('ways').replaceChildren(...([['follows', 'Follows mouse'], ['stays', 'Stays put']] as const).map(([way, label]) => button(label, () => keep({ way, out: true }), c.way === way)));
   $('looks').replaceChildren(...(Object.keys(SOLIDS) as SolidId[]).map((look) => button(SOLIDS[look].label, () => keep({ look }), c.look === look)));
   $('reset').hidden = now.large || !Object.keys(c.colors[now.id] ?? {}).length;
   $<HTMLInputElement>('size').value = String(c.size);
