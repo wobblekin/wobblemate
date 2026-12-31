@@ -4,7 +4,7 @@
 
 use crate::pointer::{Pointer, Watch};
 use serde::{Deserialize, Serialize};
-use tauri::{LogicalSize, State, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, Manager, State, WebviewWindow};
 
 #[derive(Serialize)]
 pub struct Desk {
@@ -50,6 +50,29 @@ pub fn fit(window: WebviewWindow, watch: State<Watch>, wide: f64, high: f64, out
     window.set_ignore_cursor_events(true).map_err(|e| e.to_string())
 }
 
+fn place(window: &WebviewWindow, (x, y): (f64, f64)) {
+    #[cfg(target_os = "macos")]
+    let _ = window.set_position(tauri::LogicalPosition::new(x, y));
+    #[cfg(not(target_os = "macos"))]
+    let _ = window.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
+}
+
+/// Puts food on the desktop, or clears it away. Its window is made the first time. It never takes a click.
+/// Not on the main thread: to make a window there while a page waits would block it on Windows.
+#[tauri::command(async)]
+pub fn serve(app: AppHandle, wide: f64, to: Option<(f64, f64)>) -> Result<(), String> {
+    let window = app.get_webview_window("food");
+    let Some(to) = to else { return window.map_or(Ok(()), |w| w.hide().map_err(|e| e.to_string())) };
+    let window = window.map_or_else(|| crate::ghost(&app, "food", wide), Ok).map_err(|e| e.to_string())?;
+    window.set_size(LogicalSize::new(wide, wide)).map_err(|e| e.to_string())?;
+    place(&window, to);
+    window.show().map_err(|e| e.to_string())?;
+    // some systems forget all of this while a window is hidden
+    place(&window, to);
+    let _ = window.set_always_on_top(true);
+    window.set_ignore_cursor_events(true).map_err(|e| e.to_string())
+}
+
 #[derive(Deserialize)]
 pub struct Step {
     /// Where the window goes, left out when it stays.
@@ -63,11 +86,8 @@ pub struct Step {
 /// One frame: moves the window and says where the pointer is.
 #[tauri::command]
 pub fn step(window: WebviewWindow, watch: State<Watch>, now: Step) -> Pointer {
-    if let Some((x, y)) = now.to {
-        #[cfg(target_os = "macos")]
-        let _ = window.set_position(tauri::LogicalPosition::new(x, y));
-        #[cfg(not(target_os = "macos"))]
-        let _ = window.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    if let Some(to) = now.to {
+        place(&window, to);
     }
     if let Some(touch) = now.touch {
         let _ = window.set_ignore_cursor_events(!touch);
