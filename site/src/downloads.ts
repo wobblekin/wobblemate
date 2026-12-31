@@ -18,8 +18,10 @@ export async function downloads() {
     each<HTMLAnchorElement>(`[data-get="${name}"]`, (a) => (a.href = url));
     if (name === os) each<HTMLAnchorElement>('[data-get="mine"]', (a) => (a.href = url));
   };
+  const NAMES = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
   if (os) {
-    each<HTMLAnchorElement>(`[data-get="${os}"]`, (a) => a.classList.add('is-mine'));
+    each('[data-verb]', (el) => (el.textContent = `Download for ${NAMES[os]}`));
+    each(`[data-way="${os}"]`, (el) => el.classList.add('is-mine'));
     each<HTMLAnchorElement>(`[data-get="${os}"]`, (a) => link(os, a.href));
   }
   try {

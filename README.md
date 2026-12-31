@@ -46,7 +46,7 @@ It is [Tauri 2](https://tauri.app): Rust for the desktop, TypeScript for the cre
 
 ## The website
 
-`site/` is the landing page: one day in a meadow that is drawn live, with the same creatures as the app, from the same code. `src/world.ts` draws the land, the grass and the sky, `src/hours.ts` says what the light is like at every hour, and `src/herd.ts` where everyone sits. Without a graphics card it shows the pictures in `pictures/land`.
+`site/` is the landing page. It looks like the app and uses the same creatures, food and voices, from the same code. `src/runner.ts` is the creature that follows the mouse, in the desktop at the top or over the whole page. Without a graphics card there are pictures.
 
     npm run site:dev  # while you work on it
     npm run site      # builds site/dist, which any static host can serve
