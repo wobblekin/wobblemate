@@ -107,6 +107,8 @@ function portrait(c: Choice) {
 }
 $('now').addEventListener('click', () => speak(kept().key));
 let shown = '';
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+calm.addEventListener('change', () => paint(kept()));
 async function colours(c: Choice) {
   const { id, large } = creature(c.key);
   if (large) {
@@ -139,7 +141,9 @@ function paint(c: Choice) {
   $('out').textContent = c.out ? 'Call it home' : 'Let it out';
   for (const t of tiles) t.b.setAttribute('aria-pressed', String(t.c.key === now.key));
   $('ways').hidden = $('looks-part').hidden = $('plays-part').hidden = now.large;
-  $('stays-only').hidden = !now.large;
+  // with animations off in the system it does not run after the mouse (see mate.ts), so say why
+  $('stays-only').hidden = !now.large && !(calm.matches && c.way === 'follows');
+  $('stays-only').textContent = now.large ? 'Large creatures stay in one place. Drag to move them.' : 'Animations are off in your system settings, so it stays in one place. Turn them on and it follows your mouse.';
   $('ways').replaceChildren(...([['follows', 'Follows mouse'], ['stays', 'Stays put']] as const).map(([way, label]) => button(label, () => keep({ way, out: true }), c.way === way)));
   $('looks').replaceChildren(...(Object.keys(SOLIDS) as SolidId[]).map((look) => button(SOLIDS[look].label, () => keep({ look }), c.look === look)));
   $('reset').hidden = now.large || !Object.keys(c.colors[now.id] ?? {}).length;
@@ -233,7 +237,7 @@ void focus().catch(console.error);
 
 /* Linux on Wayland hides the pointer from apps */
 const HELP = {
-  helper: 'GNOME does not tell apps where the mouse is. A small helper lets your creature follow it everywhere.',
+  helper: 'GNOME does not tell apps where the mouse is. With a small helper switched on, your creature follows it everywhere.',
   login: 'The helper is in place. Log out and in again, and your creature follows the mouse everywhere.',
   partly: 'This desktop only shows the mouse over some windows, so your creature loses sight of it now and then.',
 };

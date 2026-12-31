@@ -48,13 +48,16 @@ fn folder() -> Option<PathBuf> {
     Some(data.join("gnome-shell/extensions").join(ID))
 }
 pub fn help() -> &'static str {
-    if Shell::new().is_some_and(|s| s.ask().is_ok()) {
+    if answers() {
         ""
-    } else if folder().is_some_and(|f| f.join("extension.js").exists()) {
+    } else if folder().is_some_and(|f| f.join("extension.js").exists()) && !setting(OFF).is_ok_and(|off| without_helper(&off).is_some()) {
         "login"
     } else {
         "helper"
     }
+}
+fn answers() -> bool {
+    Shell::new().is_some_and(|s| s.ask().is_ok())
 }
 
 /// A program of the system, without the libraries that an AppImage brings along for itself.
@@ -69,26 +72,58 @@ pub fn install() -> io::Result<()> {
     for (name, text) in FILES {
         fs::write(folder.join(name), text)?;
     }
-    // GNOME only knows it after the next login, so it is put on the list of what to start then
-    let list = system("gsettings").args(["get", "org.gnome.shell", "enabled-extensions"]).output()?;
-    if !list.status.success() {
-        return Err(io::Error::other("GNOME's settings could not be read"));
+    // whoever is on the second list stays off, whatever the first one says
+    if let Some(next) = without_helper(&setting(OFF)?) {
+        set(OFF, &next)?;
     }
-    if let Some(next) = with_helper(&String::from_utf8_lossy(&list.stdout)) {
-        if !system("gsettings").args(["set", "org.gnome.shell", "enabled-extensions", &next]).status()?.success() {
-            return Err(io::Error::other("GNOME's settings could not be changed"));
+    if let Some(next) = with_helper(&setting(ON)?) {
+        set(ON, &next)?;
+    }
+    // GNOME starts it at once if it was there at the last login, and otherwise only knows it after the next one
+    for _ in 0..8 {
+        if answers() {
+            break;
         }
+        std::thread::sleep(std::time::Duration::from_millis(250));
     }
     Ok(())
 }
+
+/// GNOME's lists of extensions that are switched on, and of those that someone switched off.
+const ON: &str = "enabled-extensions";
+const OFF: &str = "disabled-extensions";
+fn setting(list: &str) -> io::Result<String> {
+    let out = system("gsettings").args(["get", "org.gnome.shell", list]).output()?;
+    if !out.status.success() {
+        return Err(io::Error::other("GNOME's settings could not be read"));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+fn set(list: &str, to: &str) -> io::Result<()> {
+    if !system("gsettings").args(["set", "org.gnome.shell", list, to]).status()?.success() {
+        return Err(io::Error::other("GNOME's settings could not be changed"));
+    }
+    Ok(())
+}
+fn names(list: &str) -> Vec<&str> {
+    list.trim().trim_start_matches("@as").trim().trim_start_matches('[').trim_end_matches(']').split(',').map(str::trim).filter(|n| !n.is_empty()).collect()
+}
+fn quoted() -> String {
+    format!("'{ID}'")
+}
 /// The list with the helper on it, or nothing if it is there already.
 fn with_helper(list: &str) -> Option<String> {
-    let quoted = format!("'{ID}'");
-    if list.contains(&quoted) {
+    let (mut all, me) = (names(list), quoted());
+    if all.contains(&me.as_str()) {
         return None;
     }
-    let inside = list.trim().trim_start_matches("@as").trim().trim_start_matches('[').trim_end_matches(']').trim();
-    Some(if inside.is_empty() { format!("[{quoted}]") } else { format!("[{inside}, {quoted}]") })
+    all.push(&me);
+    Some(format!("[{}]", all.join(", ")))
+}
+/// The list without the helper, or nothing if it is not there.
+fn without_helper(list: &str) -> Option<String> {
+    let (all, me) = (names(list), quoted());
+    all.contains(&me.as_str()).then(|| format!("[{}]", all.into_iter().filter(|n| *n != me).collect::<Vec<_>>().join(", ")))
 }
 
 #[cfg(test)]
@@ -99,5 +134,12 @@ mod tests {
         assert_eq!(with_helper("@as []\n").unwrap(), "['pointer@wobblemate']");
         assert_eq!(with_helper("['a@b', 'c@d']\n").unwrap(), "['a@b', 'c@d', 'pointer@wobblemate']");
         assert_eq!(with_helper("['pointer@wobblemate']"), None);
+    }
+    #[test]
+    fn the_helper_leaves_the_list_of_what_is_off() {
+        assert_eq!(without_helper("['pointer@wobblemate']\n").unwrap(), "[]");
+        assert_eq!(without_helper("['a@b', 'pointer@wobblemate', 'c@d']\n").unwrap(), "['a@b', 'c@d']");
+        assert_eq!(without_helper("['a@b']"), None);
+        assert_eq!(without_helper("@as []\n"), None);
     }
 }
