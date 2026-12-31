@@ -12,11 +12,21 @@
       <div class="seg" id="ways" role="group" aria-label="What it does"></div>
       <p class="quiet" id="stays-only" hidden>Large creatures stay in one place. Drag to move them.</p>
       <div class="notice" id="help" role="status" hidden><p></p><button type="button" class="btn" hidden>Add the helper</button></div>
+      <section><h2>Feed it <span class="quiet" id="appetite"></span></h2><div class="foods" id="foods"></div></section>
+      <section id="focus-part">
+        <h2>Focus time</h2>
+        <div class="times" id="focus-start" role="group" aria-label="Start focus time"></div>
+        <div class="now-focus" id="focus-on" hidden><b id="focus-left" role="timer"></b><button type="button" class="btn" id="focus-stop">Stop</button></div>
+        <p class="quiet" id="helper"></p>
+        <button type="button" class="btn" id="helper-do" hidden>Add it to your browser</button>
+        <ol class="notice" id="helper-steps" hidden></ol>
+      </section>
       <section id="plays-part"><h2>Ask it to</h2><div class="uses" id="plays"></div></section>
       <section id="looks-part"><h2>Style</h2><div class="uses" id="looks" role="group" aria-label="Style"></div></section>
       <section><h2>Colours <button type="button" class="link" id="reset" hidden>Reset</button></h2><div class="wells" id="colours"></div></section>
       <label class="slide"><span>Size</span><input type="range" id="size" step="4" /></label>
       <label class="slide" id="far-part"><span>Distance from mouse</span><input type="range" id="far" step="0.02" /></label>
+      <label class="slide"><span>Sound</span><input type="range" id="loud" min="0" max="1" step="0.05" /></label>
       <footer><span id="update"></span><button type="button" class="link" id="update-do"></button></footer>
     </aside>
     <main>

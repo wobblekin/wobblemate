@@ -8,6 +8,8 @@ pub fn make(app: &AppHandle) -> tauri::Result<()> {
     let menu = MenuBuilder::new(app)
         .items(&[&item("home", "Choose a creature")?, &item("toggle", "Let out or call home")?, &item("surprise", "Surprise me")?])
         .separator()
+        .items(&[&item("feed", "Feed it")?, &item("focus", "Start or stop focus time")?])
+        .separator()
         .items(&[&item("update", "Check for updates")?, &item("quit", "Quit Wobblemate")?])
         .build()?;
     TrayIconBuilder::with_id("tray")
@@ -22,6 +24,7 @@ pub fn make(app: &AppHandle) -> tauri::Result<()> {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { crate::update::check(&app).await });
             }
+            "focus" => crate::focus::toggle(app),
             "quit" => app.exit(0),
             other => {
                 let _ = app.emit("tray", other);

@@ -58,7 +58,7 @@ pub fn help() -> &'static str {
 }
 
 /// A program of the system, without the libraries that an AppImage brings along for itself.
-fn system(name: &str) -> Command {
+pub fn system(name: &str) -> Command {
     let mut c = Command::new(name);
     c.env_remove("LD_LIBRARY_PATH").env_remove("GIO_MODULE_DIR").env_remove("GSETTINGS_SCHEMA_DIR");
     c

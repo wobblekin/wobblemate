@@ -1,6 +1,6 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "windows": ["home", "mate"],
+  "windows": ["home", "mate", "food"],
   "permissions": ["core:default", "core:window:allow-start-dragging"]
 }

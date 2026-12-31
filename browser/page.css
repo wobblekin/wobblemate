@@ -1,0 +1,3 @@
+/* While it is focus time, the ways into Shorts and Reels are gone too */
+html[data-wobblemate-focus] :is(ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts], ytm-reel-shelf-renderer, grid-shelf-view-model:has(a[href^='/shorts/']), ytd-guide-entry-renderer:has(a[title='Shorts']), ytd-mini-guide-entry-renderer:has(a[title='Shorts']), ytm-pivot-bar-item-renderer:has(.pivot-shorts)),
+html[data-wobblemate-focus] :is(a[href='/reels/'], a[href^='https://www.instagram.com/reels/'], a[href^='https://www.facebook.com/reel/?']) { display: none !important; }
